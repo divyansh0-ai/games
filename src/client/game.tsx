@@ -39,6 +39,13 @@ const starterCoast = (index: number): CoastData => {
   return coast;
 };
 
+// Changes the post's puzzle from its latest state, so answers that arrive
+// out of order never undo each other.
+const updatePuzzle =
+  (change: Partial<PuzzleResponse>) =>
+  (mode: Mode): Mode =>
+    mode.kind === 'post' ? { kind: 'post', puzzle: { ...mode.puzzle, ...change } } : mode;
+
 const firstUnsolved = (best: Best) => {
   const index = COASTS.findIndex((coast) => best[coast.id] === undefined);
   return index === -1 ? 0 : index;
@@ -148,16 +155,14 @@ export const App = () => {
       submitSolution(solution)
         .then((response) => {
           setSaving({ status: 'saved', response });
-          setMode({
-            kind: 'post',
-            puzzle: {
-              ...puzzle,
+          setMode(
+            updatePuzzle({
               best: response.best,
               streak: response.streak,
               longestStreak: response.longestStreak,
               stats: response.stats,
-            },
-          });
+            })
+          );
         })
         .catch((error: unknown) => {
           setSaving({
@@ -192,8 +197,8 @@ export const App = () => {
           <ShareActions
             puzzle={puzzle}
             saving={saving}
-            onShared={() => setMode({ kind: 'post', puzzle: { ...puzzle, commented: true } })}
-            onJoined={() => setMode({ kind: 'post', puzzle: { ...puzzle, joined: true } })}
+            onShared={() => setMode(updatePuzzle({ commented: true }))}
+            onJoined={() => setMode(updatePuzzle({ joined: true }))}
           />
         }
         footerActions={buildButton}
