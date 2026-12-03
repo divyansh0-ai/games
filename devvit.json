@@ -6,10 +6,18 @@
     "entrypoints": {
       "default": {
         "inline": true,
-        "entry": "splash.html"
+        "entry": "splash.html",
+        "styles": {
+          "backgroundColor": "#0a1424ff",
+          "backgroundColorDark": "#0a1424ff"
+        }
       },
       "game": {
-        "entry": "game.html"
+        "entry": "game.html",
+        "styles": {
+          "backgroundColor": "#0a1424ff",
+          "backgroundColorDark": "#0a1424ff"
+        }
       }
     }
   },
