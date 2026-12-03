@@ -318,7 +318,7 @@ export type Crystal = {
 };
 
 export const CRYSTAL_DIM = new Color('#1f7fa8');
-export const CRYSTAL_LIT = new Color(1.6, 4.2, 5.2);
+export const CRYSTAL_LIT = new Color(0.7, 2.2, 2.8);
 
 export const makeCrystal = (kit: Kit, seed: number): Crystal => {
   const random = seeded(seed);
