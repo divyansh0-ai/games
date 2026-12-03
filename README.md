@@ -7,8 +7,10 @@ place mirrors on the water to bounce your beam onto every one of them. A new
 coast arrives every night, and players can build coasts of their own.
 
 > Status: the puzzle, daily posts, saved scores, streaks, streak flair, the
-> "where others put mirrors" map and the level editor are built. None of it
-> has run on Reddit yet. See [DESIGN.md](DESIGN.md) for the plan.
+> "where others put mirrors" map, the level editor, the 3D coast, sound, the
+> live feed splash and sharing to the comments are built. None of it has run
+> on Reddit yet: see [Check on Reddit](#check-on-reddit) for what to try
+> first, and [DESIGN.md](DESIGN.md) for the plan.
 
 ## How to play
 
@@ -20,9 +22,25 @@ coast arrives every night, and players can build coasts of their own.
 5. Use as few mirrors as you can. Matching **par** (the fewest possible) counts
    as a perfect solve.
 
+The coast is drawn in 3D: a night sea, a lighthouse whose beam travels out
+tile by tile, ships whose lanterns and sails light up as the beam reaches
+them, and a burst of gold when every ship is lit. Each ship sounds its horn,
+the coast chimes when it is solved, and taps click (the speaker button in the
+corner mutes it all). Keyboard and screen reader players move between tiles
+with the arrow keys and press Enter to place a mirror.
+
 After you solve tonight's coast you see how you did against par, how many
-players have lit it and how many matched par, and your streak. You can then
-show where other players put their mirrors.
+players have lit it and how many matched par, and your streak. From there
+you can:
+
+- **Share in the comments**: posts one spoiler-free line from your account,
+  such as "Lit every ship on **Harbour Mouth** with 2 mirrors, matching par
+  ⭐ · 🔥 4-night streak". It never says where the mirrors go.
+- **Join the subreddit** so tomorrow's coast shows up in your feed.
+- **See where others put mirrors**, as glowing tiles with counts.
+
+The post in the feed shows tonight's coast before you open it: its number,
+name, a small map, par, how many keepers lit it, and your best and streak.
 
 A new coast is posted every day at midnight UTC. Solving a coast on its own day
 keeps your streak going, and your streak shows as flair ("Keeper · 3 nights")
@@ -56,13 +74,66 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run build` | Build the client and server into `dist/` |
+| `npm run mock` | Build, then serve the game with a stand-in server (see below) |
 | `npm run test:types` | Type check |
 | `npm run lint` | Lint `src/` |
 | `npm run test:unit` | Run `src/**/*.test.ts` with Node's test runner |
 | `npm run deploy` | Type check, lint, then upload a new version |
 
+### Trying it without Reddit
+
+`npm run mock` serves the built game on http://localhost:4174/ with an
+in-memory `/api` that runs the same game code as the real server, so the post
+screens (scores, streaks, others' mirrors, sharing, joining) work in a normal
+browser. `/splash.html` is the feed view. Comments and subscriptions are
+printed in the terminal instead of being posted. Add flags after `--`:
+
+```bash
+npm run mock -- --logged-out           # a visitor who isn't logged in
+npm run mock -- --community            # a player-made coast
+npm run mock -- --fresh --coast=the-reef   # nobody has played yet
+```
+
+Any other static server on `dist/client` (no `/api`) shows practice mode,
+which walks through the starter coasts.
+
+The 3D coast lowers its resolution, then turns off its glow, on devices that
+can't keep up. To keep full quality while testing, run
+`localStorage.setItem('lightkeeper.quality', 'high')` in the console.
+
 Do **not** run `npm run launch` during the hackathon. It submits the app for
 publishing, and the hackathon asks entrants to upload and playtest only.
+
+## Check on Reddit
+
+The game has been played in a headless browser at phone and desktop sizes,
+in practice mode and against the mock server, but not yet inside Reddit, and
+sound and vibration can't be heard or felt there. After `npm run login` and
+`npm run dev`, check:
+
+1. **The 3D coast** opens in the expanded view on desktop and in the iOS and
+   Android apps. If a device has no WebGL 2, the flat board appears instead;
+   note which you see. Check it stays smooth on a mid-range phone, and that
+   taps land on the tile under your finger.
+2. **Sound** starts on the first tap. On iPhones check it plays with the
+   silent switch both ways, that the mute button works and is remembered,
+   and that the sea stops when you leave the post.
+3. **Share in the comments** posts the line as you (`runAs: 'USER'`, with
+   `SUBMIT_COMMENT` in `devvit.json`), only once per player per post, and the
+   toast shows. If Reddit refuses, the server log says why
+   ("Comment failed for ..."). User actions may need Reddit's approval
+   before they work for players other than you.
+4. **Join r/...** subscribes you (`SUBSCRIBE_TO_SUBREDDIT`).
+5. **The feed splash** loads tonight's coast inline, fits the post's height,
+   and its button opens the game.
+6. **The loading background**: `devvit.json` sets each view's
+   `styles.backgroundColor` to the game's dark blue (an experimental option in
+   this Devvit version). If `devvit upload` rejects it, delete the two
+   `styles` blocks.
+7. **Load time**: the game's script is about 670 KB (Three.js) plus 230 KB
+   shared with the splash. Check how long the expanded view takes to appear
+   on a phone.
+8. **Vibration** on tap works on Android (iOS doesn't support it).
 
 ## Project layout
 
@@ -70,11 +141,21 @@ publishing, and the hackathon asks entrants to upload and playtest only.
   feed; `game.html` is the full game.
 - `src/server/` runs on Devvit's servers (Hono). Redis and the Reddit API are
   available here through `@devvit/web/server`.
-- `src/server/routes/api.ts` serves `GET /api/puzzle`, `POST /api/solve` and
-  `POST /api/coasts` (publish). The server re-traces every submitted solution
-  and re-checks every published coast.
+- `src/server/routes/api.ts` serves `GET /api/puzzle`, `POST /api/solve`,
+  `POST /api/coasts` (publish), `POST /api/comment` (share a result) and
+  `POST /api/subscribe` (join). The server re-traces every submitted
+  solution, re-checks every published coast, and writes shared comments from
+  the saved score rather than anything the client sends.
 - `src/client/` has `PlayView.tsx` (the play screen, used for posts, practice
-  and testing), `Editor.tsx` (the level editor) and `CoastBoard.tsx` (drawing).
+  and testing), `Editor.tsx` (the level editor), `sound.ts` (Web Audio
+  sounds, made in code), `guide.ts` (the first-tap pointer) and
+  `CoastBoard.tsx` (the flat board, used when WebGL isn't available).
+- `src/client/scene/` is the 3D coast, made with Three.js: `CoastScene.tsx`
+  (the React side: taps, hover, the hidden tile buttons for keyboards and
+  screen readers), `engine.ts` (renderer, camera, lights, animation),
+  `models.ts`, `water.ts` (the sea shader), `beam.ts`, `effects.ts`
+  (ripples and sparkles) and `textures.ts`.
+- `src/client/splash.tsx` is the feed view. It loads no 3D code.
 - `src/shared/draft.ts` holds the rules for player-made coasts, shared by the
   editor and the server.
 - `src/server/core/post.ts` creates the daily post. It runs from the midnight
@@ -83,7 +164,9 @@ publishing, and the hackathon asks entrants to upload and playtest only.
 - `src/shared/` holds code used by both sides: `coast.ts` (coast format and
   parsing), `beam.ts` (tracing the light), `solver.ts` (finding par),
   `coasts.ts` (the starter coasts), `daily.ts` (days, the coast for each day,
-  streaks) and `api.ts` (request and response types, input checks).
+  streaks), `share.ts` (the shared comment's text) and `api.ts` (request and
+  response types, input checks).
+- `tools/mock-server.ts` is the stand-in server for `npm run mock`.
 - If the client can't reach the server it falls back to a practice mode that
   walks through the starter coasts, with bests kept in the browser.
 - `src/tests/` holds unit tests. They check every starter coast's par and

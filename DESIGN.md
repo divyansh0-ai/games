@@ -42,13 +42,29 @@ Built (24 Nov). Not yet tried on Reddit.
   replace that with a list of made dailies.
 - Redis keys, per subreddit: `daily:{day}` (post id), `best:{postId}` and
   `layout:{postId}` (per player), `stats:{postId}` (solvers, atPar),
-  `heat:{postId}` (players per cell), `streak:{userId}`.
+  `heat:{postId}` (players per cell), `streak:{userId}`, `comment:{postId}`
+  (the comment each player shared) and `joined` (players who joined from the
+  game).
 - The heat map only appears after you have solved the coast, so it never
   spoils it.
 - Result card after solving: mirrors used against par, the share of players who
   hit par, current streak, and a heatmap of where other players put mirrors.
-- A prompt to post your solution as a spoiler comment.
+  It opens about a second after the solve, as a sheet over the coast, so the
+  celebration is seen first.
+- "Share in the comments" posts a spoiler-free line as the player
+  (`submitComment` with `runAs: 'USER'`): the coast's name, mirrors against
+  par and the streak, never positions, so the comments become a scoreboard
+  without spoiling anything. The server writes it from the saved best and
+  streak (`src/shared/share.ts`, which also strips links, mentions and
+  formatting from player-made coast names), once per player per post: it
+  claims `comment:{postId}` for the player with `hSetNX` before posting and
+  releases it if posting fails.
+- "Join r/<sub> for tomorrow's coast" calls `subscribeToCurrentSubreddit()`;
+  the `joined` hash remembers it so the button doesn't come back.
 - Streak shown as user flair, for example "Keeper · 7 nights".
+- The feed splash fetches `/api/puzzle` and shows the coast's number, name, a
+  spoiler-free map (no mirrors), par, players and the player's best and
+  streak, so the post sells itself in the feed. It loads no 3D code.
 
 ## Level editor
 
@@ -78,6 +94,45 @@ Reddit.
 The first three coasts teach by playing: one mirror, then a rock, then a crystal.
 No wall of instructions. Contextual hints only when the player is stuck.
 
+On the first coast a player ever opens (a flag in localStorage), a gold arrow
+bobs over one tile and the tile throbs: the first tile on the beam's path
+where the solver's solution puts a mirror. It goes at the first tap.
+
+## Look and feel
+
+Rebuilt in 3D on 3 December, with the same rules.
+
+- **Scene.** Three.js, one canvas. A night coast seen from about 56° above,
+  fitted to the screen whatever its shape: on a tall phone there is sea above
+  and below, on a wide screen to the sides, and the edges fade into the
+  page's colour. Moonlight from behind, a softer light from the player's side
+  and a warm light at the lamp.
+- **Sea.** One shader: small waves, a faint tile grid, the moon's path past
+  the far edge with a few twinkling glints, the beam's light on the water,
+  the hover and first-tap highlights, and on a solve a gold wave out from the
+  lighthouse after which the grid lines stay gold.
+- **Models.** Low-poly and made in code: lighthouse with red bands and a
+  glowing lamp, rocks with foam, floating crystals that brighten when hit,
+  ships that bob and light their lanterns and sails, and mirrors as upright
+  panels on buoys that pop in, spin when flipped and sink when removed.
+- **Beam.** Revealed half a tile at a time from the lamp (about 18 ms each),
+  so the light visibly travels; changing a mirror only replays the beam from
+  that point on. It dims where it passes a ship or crystal so they show
+  through. A ship lit for the first time gets a gold ripple, sparkles and its
+  horn; all ships lit gets rings, sparkles, a lamp flare, a small camera swing
+  and a chime. Bloom makes the light glow.
+- **Sound.** All Web Audio, no files: a glassy click to place, a swish to
+  flip, a plop to remove, a horn per ship on a pentatonic scale (several
+  ships lit at once make a chord), a bell chord on a solve and a quiet sea.
+  Starts on the first tap; a mute button in the header is remembered.
+- **Feel.** A short vibration per tap where supported.
+- **Fallbacks.** No WebGL 2, or a lost GPU context, switches to the flat SVG
+  board. Slow devices drop resolution, then bloom. Reduced motion calms the
+  bobbing and the camera swing.
+- **Access.** A hidden grid of buttons mirrors the tiles with the same labels
+  as the flat board ("Water 3,4, mirror /"); arrow keys move between them and
+  the focused tile lights up in 3D.
+
 ## Solver sketch
 
 Trace the beam from the lighthouse. Mirrors only matter on tiles the beam
@@ -96,8 +151,8 @@ keep the solver in `src/shared/` so both the client (editor) and server
 | 26–28 Nov | Core puzzle: beam tracing, mirrors, rocks, crystals, win check, touch controls |
 | 29–30 Nov | Solver and par; make about 15 dailies in the editor |
 | 1–2 Dec | Daily post schedule, scores in Redis, result card, streaks, flair |
-| 3–4 Dec | Open the editor to players; publish coasts as posts |
-| 5–6 Dec | Polish: visuals, heatmap, onboarding, phone testing |
+| 3–4 Dec | Open the editor to players; publish coasts as posts (done early); 3D rebuild, sound, feed splash, sharing to the comments |
+| 5–6 Dec | Try it all on Reddit (see README, "Check on Reddit"); polish, phone testing |
 | 7 Dec | Demo subreddit, README, video under 1 minute, submit |
 
 **Checkpoint, 28 November:** five coasts playable. Watch two or three people
