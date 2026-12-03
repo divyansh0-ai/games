@@ -77,11 +77,12 @@ export const buildSegments = (board: Board, trace: Trace, mirrors: Mirrors): Seg
     const centre = new Vector3(cx, BEAM_Y, cz);
     const delay = slot * HALF_MS;
     slot++;
-    // Dimmer where it passes a ship, so the lit ship shows through the glare.
-    const brightness = tiles[half.cell] === 'ship' ? 0.35 : 1;
+    // Dimmer where it passes a ship or a crystal, so they show through the
+    // glare.
+    const kind = tiles[half.cell];
+    const brightness = kind === 'ship' ? 0.35 : kind === 'crystal' ? 0.25 : 1;
 
     if (half.part === 'in') {
-      const kind = tiles[half.cell];
       const reach: Reach =
         kind === 'ship'
           ? 'ship'

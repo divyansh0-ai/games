@@ -130,7 +130,7 @@ void main() {
   // The moon's path: a broad soft sheen, with a few sharper highlights in it.
   float path = pow(max(dot(reflect(-uMoonDir, vec3(0.0, 1.0, 0.0)), v), 0.0), 14.0);
   float spec = pow(max(dot(reflect(-uMoonDir, n), v), 0.0), 120.0);
-  col += vec3(0.3, 0.38, 0.55) * (path * 0.05 + spec * 0.12);
+  col += vec3(0.3, 0.38, 0.55) * (path * 0.035 + spec * 0.08);
   col += vec3(0.8, 0.88, 1.0) * glint(p, t, path) * mix(0.32, 0.75, 1.0 - onBoard);
 
   // The lamp's warm light near the lighthouse.

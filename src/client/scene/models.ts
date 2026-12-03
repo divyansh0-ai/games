@@ -112,7 +112,7 @@ export const createKit = (radial: Texture, env: Texture) => {
     lens: new BoxGeometry(0.06, 0.1, 0.13),
     door: new BoxGeometry(0.02, 0.12, 0.08),
     rock: new DodecahedronGeometry(0.29, 0),
-    crystal: new OctahedronGeometry(0.16, 0),
+    crystal: new OctahedronGeometry(0.19, 0),
     hull: hullGeometry(),
     cabin: new BoxGeometry(0.12, 0.07, 0.1),
     mast: new CylinderGeometry(0.011, 0.015, 0.5, 5),
@@ -318,7 +318,7 @@ export type Crystal = {
 };
 
 export const CRYSTAL_DIM = new Color('#1f7fa8');
-export const CRYSTAL_LIT = new Color(0.7, 2.2, 2.8);
+export const CRYSTAL_LIT = new Color(0.3, 1.1, 1.45);
 
 export const makeCrystal = (kit: Kit, seed: number): Crystal => {
   const random = seeded(seed);
@@ -337,7 +337,7 @@ export const makeCrystal = (kit: Kit, seed: number): Crystal => {
     envMapIntensity: 1.2,
   });
   const gem = mesh(kit.geo.crystal, material, BEAM_Y + 0.08);
-  gem.scale.set(1, 1.6, 1);
+  gem.scale.set(1, 1.5, 1);
   root.add(gem);
   const { sprite, material: halo } = glowSprite(kit, new Color(0.45, 0.9, 1.0), 0.95, 0.25);
   sprite.position.y = BEAM_Y + 0.08;

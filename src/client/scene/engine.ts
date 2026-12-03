@@ -807,15 +807,16 @@ export class CoastEngine {
       if (!Number.isInteger(cell) || cell < 0 || cell >= board.tiles.length) continue;
       const { x, z } = tileCentre(board.size, cell);
       const material = new MeshBasicMaterial({
-        color: new Color(1.0, 0.5, 0.15),
+        color: new Color(1.0, 0.55, 0.18),
+        map: this.radial,
         transparent: true,
-        opacity: 0.12 + (0.5 * count) / hottest,
+        opacity: 0.25 + (0.75 * count) / hottest,
         blending: AdditiveBlending,
         depthWrite: false,
       });
       this.heatMaterials.push(material);
       const tile = new Mesh(this.kit.geo.disc, material);
-      tile.scale.set(0.9, 1, 0.9);
+      tile.scale.set(1.25, 1, 1.25);
       tile.position.set(x, 0.012, z);
       tile.raycast = () => {};
       tile.renderOrder = 2;
@@ -830,8 +831,8 @@ export class CoastEngine {
       const label = new SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
       this.heatMaterials.push(label);
       const sprite = new Sprite(label);
-      sprite.scale.setScalar(0.34);
-      sprite.position.set(x + 0.3, 0.12, z + 0.3);
+      sprite.scale.setScalar(0.42);
+      sprite.position.set(x + 0.27, 0.16, z + 0.27);
       sprite.raycast = () => {};
       sprite.renderOrder = 9;
       this.heatGroup.add(sprite);
@@ -956,7 +957,7 @@ export class CoastEngine {
         crystal.gem.position.y = BEAM_Y + 0.08 + Math.sin(seconds * 1.7 + crystal.phase) * 0.03 * motion;
         crystal.glow = approach(crystal.glow, this.crystalsHit.has(cell) ? 1 : 0, 7, dt);
         crystal.material.emissive.copy(CRYSTAL_DIM).lerp(CRYSTAL_LIT, crystal.glow);
-        crystal.halo.opacity = 0.22 + crystal.glow * 0.75;
+        crystal.halo.opacity = 0.2 + crystal.glow * 0.25;
       } else if (tile.kind === 'rock') {
         const rock = tile.model;
         const swell = 0.5 + 0.5 * Math.sin(seconds * 1.3 + rock.phase);
