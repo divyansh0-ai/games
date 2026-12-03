@@ -73,10 +73,36 @@ Reddit.
 - The same editor is used to make the first 2–3 weeks of dailies, so the game
   never depends on players during judging.
 
+## Look and feel
+
+Built (3 Dec), checked in a browser at phone size. Not yet tried on Reddit.
+
+- The board is a Three.js scene (`src/client/scene/engine.ts`): a tilted
+  night sea with moving water, a lighthouse, rocks, floating crystals and
+  bobbing ships. Bloom makes the beam, lamp and lanterns glow. Everything is
+  built from code, so there are no assets to download.
+- The beam travels out from the lamp. When the board changes, only the part
+  of the beam after the change animates again.
+- A ship lights its lantern, ripples and sounds its horn when the beam
+  reaches it. Solving brings a gold wash over the water, floating lanterns, a
+  lamp flash and a small camera swing, then the result card.
+- Sounds are made with Web Audio (`src/client/sound.ts`) and can be muted.
+- Without WebGL the old flat board (`CoastBoard.tsx`) is drawn instead.
+- The splash in the feed shows the date, the coast's outline, its par, how
+  many keepers lit it and your streak or best.
+- The result card offers "Share your result in the comments" (posted as the
+  player, once per post; Redis key `shared:{postId}`) and "Join r/... for
+  tomorrow's coast". Both need `permissions.reddit` in `devvit.json`.
+- Check on Reddit: speed on a mid-range phone, sharing and joining (they run
+  as the user), and that Redis is on (it is now enabled in `devvit.json`; it
+  was off before, which would have broken saving).
+
 ## Onboarding
 
 The first three coasts teach by playing: one mirror, then a rock, then a crystal.
-No wall of instructions. Contextual hints only when the player is stuck.
+No wall of instructions. On a player's very first coast a glowing tile points
+to the first mirror of a best solution; if that mirror needs turning, the hint
+says to tap it again.
 
 ## Solver sketch
 

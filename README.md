@@ -6,9 +6,10 @@ You keep a lighthouse on a foggy coast. Ships are stranded in the dark, and you
 place mirrors on the water to bounce your beam onto every one of them. A new
 coast arrives every night, and players can build coasts of their own.
 
-> Status: the puzzle, daily posts, saved scores, streaks, streak flair, the
-> "where others put mirrors" map and the level editor are built. None of it
-> has run on Reddit yet. See [DESIGN.md](DESIGN.md) for the plan.
+> Status: the 3D coast, daily posts, saved scores, streaks, streak flair, the
+> "where others put mirrors" map, sharing to the comments and the level editor
+> are built and tested in a browser against a stand-in server. None of it has
+> run on Reddit yet. See [DESIGN.md](DESIGN.md) for the plan.
 
 ## How to play
 
@@ -20,9 +21,17 @@ coast arrives every night, and players can build coasts of their own.
 5. Use as few mirrors as you can. Matching **par** (the fewest possible) counts
    as a perfect solve.
 
+The coast is a small 3D night sea. The beam sweeps out from the lamp, each
+ship lights its lantern and sounds its horn when the light reaches it, and
+when every ship is lit the coast glows gold and lanterns float up. Sound can
+be turned off with the speaker button. On your very first coast a glowing
+tile shows where to put your first mirror.
+
 After you solve tonight's coast you see how you did against par, how many
-players have lit it and how many matched par, and your streak. You can then
-show where other players put their mirrors.
+players have lit it and how many matched par, and your streak. From there you
+can share your result as a comment (it never gives the answer away), join
+the subreddit for tomorrow's coast, and see where other players put their
+mirrors.
 
 A new coast is posted every day at midnight UTC. Solving a coast on its own day
 keeps your streak going, and your streak shows as flair ("Keeper · 3 nights")
@@ -70,11 +79,17 @@ publishing, and the hackathon asks entrants to upload and playtest only.
   feed; `game.html` is the full game.
 - `src/server/` runs on Devvit's servers (Hono). Redis and the Reddit API are
   available here through `@devvit/web/server`.
-- `src/server/routes/api.ts` serves `GET /api/puzzle`, `POST /api/solve` and
-  `POST /api/coasts` (publish). The server re-traces every submitted solution
+- `src/server/routes/api.ts` serves `GET /api/puzzle`, `POST /api/solve`,
+  `POST /api/coasts` (publish), `POST /api/share` (posts the player's result
+  as a comment from their account, once per post) and `POST /api/join`
+  (joins the subreddit). The server re-traces every submitted solution
   and re-checks every published coast.
 - `src/client/` has `PlayView.tsx` (the play screen, used for posts, practice
-  and testing), `Editor.tsx` (the level editor) and `CoastBoard.tsx` (drawing).
+  and testing), `Editor.tsx` (the level editor), `scene/` (the 3D coast:
+  `engine.ts` is the Three.js scene, `CoastScene.tsx` its React wrapper),
+  `sound.ts` (sounds made with Web Audio), `guide.ts` (the first-coast
+  pointer) and `CoastBoard.tsx` (the flat drawing used when a device has no
+  WebGL).
 - `src/shared/draft.ts` holds the rules for player-made coasts, shared by the
   editor and the server.
 - `src/server/core/post.ts` creates the daily post. It runs from the midnight

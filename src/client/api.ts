@@ -1,9 +1,11 @@
 import type { Mirrors } from '../shared/coast.ts';
 import type {
   ErrorResponse,
+  JoinResponse,
   PublishRequest,
   PublishResponse,
   PuzzleResponse,
+  ShareResponse,
   SolveRequest,
   SolveResponse,
 } from '../shared/api.ts';
@@ -55,5 +57,23 @@ export const submitSolution = async (mirrors: Mirrors): Promise<SolveResponse> =
   });
   const data = await read(res);
   if (!isSolve(data)) throw new Error('Unexpected response');
+  return data;
+};
+
+const isShare = (value: unknown): value is ShareResponse =>
+  !!value && typeof value === 'object' && 'type' in value && value.type === 'share';
+
+const isJoin = (value: unknown): value is JoinResponse =>
+  !!value && typeof value === 'object' && 'type' in value && value.type === 'join';
+
+export const shareResult = async (): Promise<ShareResponse> => {
+  const data = await read(await fetch('/api/share', { method: 'POST' }));
+  if (!isShare(data)) throw new Error('Unexpected response');
+  return data;
+};
+
+export const joinSubreddit = async (): Promise<JoinResponse> => {
+  const data = await read(await fetch('/api/join', { method: 'POST' }));
+  if (!isJoin(data)) throw new Error('Unexpected response');
   return data;
 };

@@ -3,12 +3,14 @@ import type { Context as HonoContext } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
   ErrorResponse,
+  JoinResponse,
   PublishResponse,
   PuzzleResponse,
+  ShareResponse,
   SolveResponse,
   Stats,
 } from '../../shared/api.ts';
-import { readMirrors, readPostData } from '../../shared/api.ts';
+import { readMirrors, readPostData, shareText } from '../../shared/api.ts';
 import type { CoastData } from '../../shared/coast.ts';
 import { parseCoast } from '../../shared/coast.ts';
 import { traceBeam } from '../../shared/beam.ts';
@@ -36,7 +38,11 @@ const keys = {
   // cell -> how many players' best solutions use it
   heat: (postId: string) => `heat:${postId}`,
   streak: (userId: string) => `streak:${userId}`,
+  // userId -> 1 once they have shared their result in the comments
+  shared: (postId: string) => `shared:${postId}`,
 };
+
+const isPostId = (id: string): id is `t3_${string}` => id.startsWith('t3_');
 
 const today = () => dayOf(new Date());
 
@@ -128,6 +134,7 @@ api.get('/puzzle', async (c) => {
       isToday: day === today(),
       coast,
       username: username ?? null,
+      subredditName: context.subredditName ?? null,
       best: best === undefined ? null : Number(best),
       streak: liveStreak(streak, today()),
       longestStreak: streak.longest,
@@ -247,5 +254,46 @@ api.post('/coasts', async (c) => {
   } catch (error) {
     console.error(`Publish failed for ${username}:`, error);
     return fail(c, 'Could not publish your coast', 500);
+  }
+});
+
+// Posts the player's result as a comment from their own account, once per
+// post, so the thread fills with scores (never with the answer).
+api.post('/share', async (c) => {
+  const { postId, userId } = context;
+  if (!postId || !isPostId(postId)) return fail(c, 'postId is missing from the request');
+  if (!userId) return fail(c, 'Log in to Reddit to share your result');
+
+  try {
+    const bestRaw = await redis.hGet(keys.best(postId), userId);
+    if (bestRaw === undefined) return fail(c, 'Light every ship first');
+    if (await redis.hGet(keys.shared(postId), userId)) {
+      return fail(c, 'You have already shared this coast');
+    }
+    const { day, coast } = puzzleForPost();
+    const now = today();
+    const streak = day === now ? liveStreak(parseStreak(await redis.get(keys.streak(userId))), now) : 0;
+    await reddit.submitComment({
+      id: postId,
+      text: shareText(coast.name, Number(bestRaw), coast.par, streak),
+      runAs: 'USER',
+    });
+    await redis.hSet(keys.shared(postId), { [userId]: '1' });
+    return c.json<ShareResponse>({ type: 'share' });
+  } catch (error) {
+    console.error(`Share failed for ${postId}:`, error);
+    return fail(c, 'Could not post your comment', 500);
+  }
+});
+
+// Joins the subreddit for the player, so tomorrow's coast shows in their feed.
+api.post('/join', async (c) => {
+  if (!context.userId) return fail(c, 'Log in to Reddit to join');
+  try {
+    await reddit.subscribeToCurrentSubreddit();
+    return c.json<JoinResponse>({ type: 'join' });
+  } catch (error) {
+    console.error('Join failed:', error);
+    return fail(c, 'Could not join the subreddit', 500);
   }
 });

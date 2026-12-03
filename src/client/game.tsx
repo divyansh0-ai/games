@@ -7,10 +7,10 @@ import { COASTS } from '../shared/coasts.ts';
 import { formatDay } from '../shared/daily.ts';
 import { emptyDraft } from '../shared/draft.ts';
 import type { PuzzleResponse, SolveResponse } from '../shared/api.ts';
-import { fetchPuzzle, submitSolution } from './api.ts';
+import { fetchPuzzle, joinSubreddit, shareResult, submitSolution } from './api.ts';
 import type { Draft } from './Editor.tsx';
 import { Editor } from './Editor.tsx';
-import { PILL, PRIMARY, PlayView, ROUND } from './PlayView.tsx';
+import { PILL, PRIMARY, PlayView, ROUND, SECONDARY } from './PlayView.tsx';
 import type { Best } from './progress.ts';
 import { loadBest, saveBest } from './progress.ts';
 
@@ -77,7 +77,7 @@ export const App = () => {
 
   if (mode.kind === 'loading') {
     return (
-      <div className="flex items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#9fb3cc] text-sm">
+      <div className="flex items-center justify-center h-full min-h-screen bg-[#050c18] text-[#9fb3cc] text-sm animate-[drift_2s_ease-in-out_infinite]">
         Lighting the lamp…
       </div>
     );
@@ -175,7 +175,11 @@ export const App = () => {
             isToday={puzzle.kind === 'daily' && puzzle.isToday}
           />
         }
-        cardActions={null}
+        cardActions={
+          saving.status === 'saved' && saving.response.saved ? (
+            <CommunityActions subredditName={puzzle.subredditName} />
+          ) : null
+        }
         footerActions={buildButton}
       />
     );
@@ -229,6 +233,59 @@ export const App = () => {
       }
       footerActions={buildButton}
     />
+  );
+};
+
+type Ask = { status: 'idle' | 'busy' | 'done' } | { status: 'failed'; message: string };
+
+const failed = (error: unknown): Ask => ({
+  status: 'failed',
+  message: error instanceof Error ? error.message : 'Something went wrong',
+});
+
+// The next step after solving: talk about it in the thread, and come back
+// tomorrow.
+const CommunityActions = ({ subredditName }: { subredditName: string | null }) => {
+  const [share, setShare] = useState<Ask>({ status: 'idle' });
+  const [join, setJoin] = useState<Ask>({ status: 'idle' });
+
+  return (
+    <>
+      <button
+        className={PRIMARY}
+        disabled={share.status === 'busy' || share.status === 'done'}
+        onClick={() => {
+          setShare({ status: 'busy' });
+          shareResult()
+            .then(() => setShare({ status: 'done' }))
+            .catch((error: unknown) => setShare(failed(error)));
+        }}
+      >
+        {share.status === 'done'
+          ? 'Shared in the comments'
+          : share.status === 'busy'
+            ? 'Posting…'
+            : 'Share your result in the comments'}
+      </button>
+      {share.status === 'failed' && <p className="text-xs text-[#ff9b8a]">{share.message}</p>}
+      {subredditName && (
+        <button
+          className={SECONDARY}
+          disabled={join.status === 'busy' || join.status === 'done'}
+          onClick={() => {
+            setJoin({ status: 'busy' });
+            joinSubreddit()
+              .then(() => setJoin({ status: 'done' }))
+              .catch((error: unknown) => setJoin(failed(error)));
+          }}
+        >
+          {join.status === 'done'
+            ? 'Joined. See you tomorrow night.'
+            : `Join r/${subredditName} for tomorrow's coast`}
+        </button>
+      )}
+      {join.status === 'failed' && <p className="text-xs text-[#ff9b8a]">{join.message}</p>}
+    </>
   );
 };
 

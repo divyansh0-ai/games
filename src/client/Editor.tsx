@@ -4,12 +4,12 @@ import type { Board, CoastData, Dir, Mirrors, TileKind } from '../shared/coast.t
 import { EDITOR_SIZE, NAME_MAX, checkDraft, emptyDraft } from '../shared/draft.ts';
 import type { Trace } from '../shared/beam.ts';
 import { traceBeam } from '../shared/beam.ts';
-import { CoastBoard } from './CoastBoard.tsx';
+import { CoastScene } from './scene/CoastScene.tsx';
+import { sfx } from './sound.ts';
 import { publishCoast } from './api.ts';
-import { PILL, PRIMARY, ROUND, WIDTH } from './PlayView.tsx';
+import { PILL, PRIMARY, ROUND, SoundButton, WIDTH } from './PlayView.tsx';
 
 export type Draft = { name: string; map: string[] };
-
 
 type Tool = 'lighthouse' | 'ship' | 'rock' | 'crystal' | 'erase';
 
@@ -83,10 +83,11 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
 
   const check = useMemo(() => checkDraft(draft.name, draft.map), [draft]);
   const solution = check.solution;
-  const { board, trace } = useMemo(
-    () => preview(draft.map, showSolution && solution ? solution : new Map()),
-    [draft.map, showSolution, solution]
+  const mirrors: Mirrors = useMemo(
+    () => (showSolution && solution ? solution : new Map()),
+    [showSolution, solution]
   );
+  const { board, trace } = useMemo(() => preview(draft.map, mirrors), [draft.map, mirrors]);
 
   const change = (next: Draft) => {
     onChange(next);
@@ -111,6 +112,7 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
       next = current === char ? '.' : char;
     }
     setShowSolution(false);
+    sfx.build();
     change({ ...draft, map: withChar(map, cell, next) });
   };
 
@@ -141,7 +143,7 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
     : check.problem;
 
   return (
-    <div className="flex flex-col items-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] px-4 py-3 gap-3 overflow-x-hidden">
+    <div className="flex flex-col items-center justify-center h-full min-h-screen bg-[radial-gradient(ellipse_at_top,#0d2240_0%,#050c18_65%)] text-[#e8eef7] px-3 py-3 gap-2 overflow-x-hidden">
       <header className={`${WIDTH} flex items-center justify-between gap-2`}>
         <button className={ROUND} onClick={onBack} aria-label="Back to the game">
           ‹
@@ -157,7 +159,7 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
             onChange={(e) => change({ ...draft, name: e.target.value })}
           />
         </div>
-        <div className="w-9" />
+        <SoundButton />
       </header>
 
       <div className={`${WIDTH} flex gap-1.5 justify-between`} role="toolbar" aria-label="Tiles">
@@ -178,13 +180,16 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
       </div>
 
       <main className={`relative ${WIDTH} aspect-square`}>
-        <CoastBoard
+        <CoastScene
           board={board}
           trace={trace}
-          mirrors={showSolution && solution ? solution : new Map()}
+          mirrors={mirrors}
           onTap={tap}
           heat={null}
           editing={true}
+          guide={null}
+          onShipLit={null}
+          onAllLit={null}
         />
       </main>
 
