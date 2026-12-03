@@ -28,9 +28,9 @@ export const WIDTH = 'w-full max-w-[min(92vw,64vh)]';
 export const SCENE = 'w-full max-w-[min(100vw,70vh)] flex-1 min-h-64 max-h-[min(150vw,76vh)]';
 
 export const PRIMARY =
-  'h-10 rounded-full bg-[#ffd66e] text-[#1b1606] font-semibold cursor-pointer hover:bg-[#ffe08d] disabled:opacity-40 disabled:cursor-default';
+  'min-h-10 px-4 py-1.5 leading-tight rounded-full bg-[#ffd66e] text-[#1b1606] font-semibold cursor-pointer hover:bg-[#ffe08d] disabled:opacity-40 disabled:cursor-default';
 export const SECONDARY =
-  'h-10 rounded-full border border-[#ffd66e]/60 text-[#ffe9a3] font-semibold cursor-pointer hover:bg-[#ffd66e]/10 disabled:opacity-50 disabled:cursor-default';
+  'min-h-10 px-4 py-1.5 leading-tight rounded-full border border-[#ffd66e]/60 text-[#ffe9a3] font-semibold cursor-pointer hover:bg-[#ffd66e]/10 disabled:opacity-50 disabled:cursor-default';
 export const QUIET =
   'h-10 rounded-full text-[#b7c6d9] hover:bg-white/10 cursor-pointer';
 export const PILL =
@@ -189,15 +189,15 @@ export const PlayView = (props: Props) => {
         />
       </main>
 
-      <footer className={`${WIDTH} flex items-center justify-between gap-3`}>
-        <p className="text-sm text-[#9fb3cc] min-h-[1.25rem]">
+      <footer className={`${WIDTH} flex flex-col gap-2`}>
+        <p className="text-sm text-[#9fb3cc] text-center min-h-[1.25rem]">
           {showHeat
             ? 'Brighter tiles held more players’ mirrors.'
             : guide !== null
               ? 'Tap the glowing tile to place a mirror.'
               : (coast.hint ?? '')}
         </p>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex justify-center gap-2">
           {canShowHeat && !cardOpen && (
             <button className={PILL} onClick={() => setShowHeat((on) => !on)} aria-pressed={showHeat}>
               {showHeat ? 'Hide others' : 'Others'}
@@ -237,7 +237,7 @@ export const PlayView = (props: Props) => {
               {cardActions}
               {canShowHeat && (
                 <button
-                  className={PRIMARY}
+                  className={SECONDARY}
                   onClick={() => {
                     setShowHeat(true);
                     setCardOpen(false);

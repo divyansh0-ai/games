@@ -36,11 +36,17 @@ export type PuzzleResponse = {
   isToday: boolean;
   coast: CoastData;
   username: string | null;
+  // The subreddit the post is in, without "r/".
+  subredditName: string;
   best: number | null;
   // Today's streak, already lapsed if a day was missed.
   streak: number;
   longestStreak: number;
   stats: Stats;
+  // This player already shared their result in this post's comments.
+  commented: boolean;
+  // This player joined the subreddit from the game.
+  joined: boolean;
 };
 
 // Mirrors as [cell, mirror] pairs, because JSON has no Map.
@@ -58,6 +64,11 @@ export type SolveResponse = {
   longestStreak: number;
   stats: Stats;
 };
+
+// "already" when this player had shared their result on this post before.
+export type CommentResponse = { type: 'comment'; status: 'posted' | 'already' };
+
+export type SubscribeResponse = { type: 'subscribe' };
 
 export type ErrorResponse = { status: 'error'; message: string };
 

@@ -2,15 +2,17 @@ import './index.css';
 
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { showToast } from '@devvit/web/client';
 import type { CoastData, Mirrors } from '../shared/coast.ts';
 import { COASTS } from '../shared/coasts.ts';
 import { formatDay } from '../shared/daily.ts';
 import { emptyDraft } from '../shared/draft.ts';
 import type { PuzzleResponse, SolveResponse } from '../shared/api.ts';
-import { fetchPuzzle, submitSolution } from './api.ts';
+import { shareLine } from '../shared/share.ts';
+import { fetchPuzzle, joinSubreddit, postComment, submitSolution } from './api.ts';
 import type { Draft } from './Editor.tsx';
 import { Editor } from './Editor.tsx';
-import { PILL, PRIMARY, PlayView, ROUND } from './PlayView.tsx';
+import { PILL, PRIMARY, PlayView, ROUND, SECONDARY } from './PlayView.tsx';
 import type { Best } from './progress.ts';
 import { loadBest, saveBest } from './progress.ts';
 
@@ -45,11 +47,22 @@ const firstUnsolved = (best: Best) => {
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
+
+const toast = (text: string, success = false) => {
+  try {
+    showToast({ text, appearance: success ? 'success' : 'neutral' });
+  } catch {
+    // Outside Reddit there is nowhere to show it.
+  }
+};
+
+// Short, to fit above the coast's name on a phone.
 const kicker = (puzzle: PuzzleResponse) => {
-  if (puzzle.kind === 'community') return `A coast by u/${puzzle.author ?? 'someone'}`;
-  if (!puzzle.day) return "Today's coast";
-  if (puzzle.isToday) return `Tonight's coast · ${formatDay(puzzle.day)}`;
-  return `The coast of ${formatDay(puzzle.day)}`;
+  if (puzzle.kind === 'community') return `By u/${puzzle.author ?? 'someone'}`;
+  if (!puzzle.day) return 'Tonight';
+  if (puzzle.isToday) return `Tonight · ${formatDay(puzzle.day)}`;
+  return `From ${formatDay(puzzle.day)}`;
 };
 
 export const App = () => {
@@ -175,7 +188,14 @@ export const App = () => {
             isToday={puzzle.kind === 'daily' && puzzle.isToday}
           />
         }
-        cardActions={null}
+        cardActions={
+          <ShareActions
+            puzzle={puzzle}
+            saving={saving}
+            onShared={() => setMode({ kind: 'post', puzzle: { ...puzzle, commented: true } })}
+            onJoined={() => setMode({ kind: 'post', puzzle: { ...puzzle, joined: true } })}
+          />
+        }
         footerActions={buildButton}
       />
     );
@@ -229,6 +249,98 @@ export const App = () => {
       }
       footerActions={buildButton}
     />
+  );
+};
+
+type ShareProps = {
+  puzzle: PuzzleResponse;
+  saving: Saving;
+  onShared: () => void;
+  onJoined: () => void;
+};
+
+// The comment's markdown has the coast's name in bold; show it that way.
+const Preview = ({ line }: { line: string }) => (
+  <>
+    {line.split('**').map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part))}
+  </>
+);
+
+// On a post, the card offers to share the result in the comments (from the
+// player's account) and to join the subreddit for tomorrow's coast. Logged-out
+// players get neither.
+const ShareActions = ({ puzzle, saving, onShared, onJoined }: ShareProps) => {
+  const [busy, setBusy] = useState<'share' | 'join' | null>(null);
+  const [joinedNow, setJoinedNow] = useState(false);
+  if (puzzle.username === null) return null;
+
+  const result = saving.status === 'saved' && saving.response.saved ? saving.response : null;
+  const line = result
+    ? shareLine({
+        coastName: puzzle.coast.name,
+        best: result.best,
+        par: result.par,
+        streak: result.streak,
+      })
+    : null;
+
+  const share = () => {
+    setBusy('share');
+    postComment()
+      .then(({ status }) => {
+        onShared();
+        if (status === 'posted') toast('Shared in the comments', true);
+        else toast('You already shared this coast');
+      })
+      .catch((error: unknown) => toast(`Couldn’t share: ${messageOf(error)}`))
+      .finally(() => setBusy(null));
+  };
+
+  const join = () => {
+    setBusy('join');
+    joinSubreddit()
+      .then(() => {
+        setJoinedNow(true);
+        onJoined();
+        toast(`Joined r/${puzzle.subredditName}. Tomorrow’s coast will be in your feed.`, true);
+      })
+      .catch((error: unknown) => toast(`Couldn’t join: ${messageOf(error)}`))
+      .finally(() => setBusy(null));
+  };
+
+  return (
+    <>
+      {line && !puzzle.commented && (
+        <p className="rounded-xl bg-[#0a1424]/70 border border-[#2a4468] px-3 py-2 text-left text-xs text-[#b7c6d9]">
+          <span className="block text-[10px] uppercase tracking-[0.14em] text-[#7f93ad]">
+            Your comment
+          </span>
+          <Preview line={line} />
+        </p>
+      )}
+      {line && (
+        <button
+          className={PRIMARY}
+          onClick={share}
+          disabled={puzzle.commented || busy === 'share'}
+        >
+          {puzzle.commented
+            ? 'Shared in the comments ✓'
+            : busy === 'share'
+              ? 'Sharing…'
+              : 'Share in the comments'}
+        </button>
+      )}
+      {puzzle.subredditName && (!puzzle.joined || joinedNow) && (
+        <button className={SECONDARY} onClick={join} disabled={joinedNow || busy === 'join'}>
+          {joinedNow
+            ? `Joined r/${puzzle.subredditName} ✓`
+            : busy === 'join'
+              ? 'Joining…'
+              : `Join r/${puzzle.subredditName} for tomorrow’s coast`}
+        </button>
+      )}
+    </>
   );
 };
 

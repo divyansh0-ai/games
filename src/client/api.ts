@@ -1,11 +1,13 @@
 import type { Mirrors } from '../shared/coast.ts';
 import type {
+  CommentResponse,
   ErrorResponse,
   PublishRequest,
   PublishResponse,
   PuzzleResponse,
   SolveRequest,
   SolveResponse,
+  SubscribeResponse,
 } from '../shared/api.ts';
 
 // The server and client share these types, so checking the `type` tag is
@@ -55,5 +57,25 @@ export const submitSolution = async (mirrors: Mirrors): Promise<SolveResponse> =
   });
   const data = await read(res);
   if (!isSolve(data)) throw new Error('Unexpected response');
+  return data;
+};
+
+const isComment = (value: unknown): value is CommentResponse =>
+  !!value && typeof value === 'object' && 'type' in value && value.type === 'comment';
+
+const isSubscribe = (value: unknown): value is SubscribeResponse =>
+  !!value && typeof value === 'object' && 'type' in value && value.type === 'subscribe';
+
+// Shares the player's saved result as a comment on this post.
+export const postComment = async (): Promise<CommentResponse> => {
+  const data = await read(await fetch('/api/comment', { method: 'POST' }));
+  if (!isComment(data)) throw new Error('Unexpected response');
+  return data;
+};
+
+// Subscribes the player to the subreddit the post is in.
+export const joinSubreddit = async (): Promise<SubscribeResponse> => {
+  const data = await read(await fetch('/api/subscribe', { method: 'POST' }));
+  if (!isSubscribe(data)) throw new Error('Unexpected response');
   return data;
 };
