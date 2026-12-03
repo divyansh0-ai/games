@@ -468,7 +468,8 @@ export class CoastEngine {
     for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    // Frees the GPU context now rather than whenever the page lets it go.
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
     this.canvas.remove();
   }
 
