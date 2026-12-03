@@ -133,9 +133,7 @@ export const createKit = (radial: Texture, env: Texture) => {
     face: new PlaneGeometry(0.7, 0.24),
     disc: flat(new PlaneGeometry(1, 1)),
     ring: flat(new RingGeometry(0.86, 1, 48)),
-    arrow: new ConeGeometry(0.085, 0.2, 12),
   };
-  geo.arrow.rotateX(Math.PI);
 
   const mat = {
     stone: new MeshStandardMaterial({ color: '#3d4757', roughness: 0.95, flatShading: true }),
@@ -152,7 +150,6 @@ export const createKit = (radial: Texture, env: Texture) => {
     face: new MeshStandardMaterial({ color: '#eaf3ff', roughness: 0.06, metalness: 1, envMap: env, envMapIntensity: 1.6, side: DoubleSide }),
     shadow: new MeshBasicMaterial({ color: '#000000', map: radial, transparent: true, opacity: 0.55, depthWrite: false }),
     foam: new MeshBasicMaterial({ color: new Color(0.55, 0.7, 0.85), map: radial, transparent: true, opacity: 0.0, depthWrite: false, blending: AdditiveBlending }),
-    arrow: new MeshBasicMaterial({ color: GOLD }),
   };
 
   return {
@@ -494,20 +491,39 @@ export const makeMirror = (kit: Kit, seed: number): MirrorRig => {
 
 export type Pointer = {
   root: Group;
-  arrow: Mesh;
+  arrow: Sprite;
   dispose: () => void;
 };
 
 // The first-tap guide: a gold arrow bobbing over the tile to tap.
-export const makePointer = (kit: Kit): Pointer => {
+export const makePointer = (kit: Kit, arrowMap: Texture): Pointer => {
   const root = new Group();
-  const arrow = mesh(kit.geo.arrow, kit.mat.arrow, 0.75);
+  const material = new SpriteMaterial({
+    map: arrowMap,
+    color: new Color(1.5, 1.1, 0.45),
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const arrow = new Sprite(material);
+  // The sprite's bottom edge is the arrow's tip, so it touches down on the tile.
+  arrow.center.set(0.5, 0.12);
+  arrow.scale.setScalar(0.5);
+  arrow.position.y = 0.3;
+  arrow.renderOrder = 10;
   noRaycast(arrow);
   root.add(arrow);
-  const { sprite, material } = glowSprite(kit, new Color(1.0, 0.75, 0.35), 0.7, 0.55);
-  sprite.position.y = 0.78;
+  const { sprite, material: glow } = glowSprite(kit, new Color(1.0, 0.75, 0.35), 0.9, 0.35);
+  sprite.position.y = 0.06;
   root.add(sprite);
-  return { root, arrow, dispose: () => material.dispose() };
+  return {
+    root,
+    arrow,
+    dispose: () => {
+      material.dispose();
+      glow.dispose();
+    },
+  };
 };
 
 export const LIGHT = { lampHot: LAMP_HOT, gold: GOLD };

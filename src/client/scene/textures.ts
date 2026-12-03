@@ -69,3 +69,30 @@ export const numberTexture = (value: number): CanvasTexture => {
   }
   return new CanvasTexture(canvas);
 };
+
+// A rounded arrow pointing down, with a soft glow, for the first-tap pointer.
+// It is drawn on a sprite, so it points at its tile from any angle.
+export const arrowTexture = (): CanvasTexture => {
+  const size = 128;
+  const { canvas, ctx } = canvasOf(size);
+  if (ctx) {
+    ctx.shadowColor = 'rgba(255,255,255,0.9)';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffffff';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(64, 104);
+    ctx.lineTo(28, 62);
+    ctx.lineTo(50, 62);
+    ctx.lineTo(50, 26);
+    ctx.lineTo(78, 26);
+    ctx.lineTo(78, 62);
+    ctx.lineTo(100, 62);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+  }
+  return new CanvasTexture(canvas);
+};

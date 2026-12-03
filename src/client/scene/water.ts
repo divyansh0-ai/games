@@ -159,11 +159,16 @@ void main() {
   float rim = smoothstep(0.37, 0.43, box) * (1.0 - smoothstep(0.45, 0.48, box));
   col += uHoverColor * uHover.z * (fill * 0.16 + rim * 0.55);
 
-  // First-tap guide: rings pulse out from the tile to tap.
+  // First-tap guide: the tile to tap throbs gold, with rings pulsing out.
   float gd = length(p - uGuide.xy);
   float pulse = fract(t * 0.85);
   float guideRing = (1.0 - smoothstep(0.0, 0.05, abs(gd - (0.12 + pulse * 0.36)))) * (1.0 - pulse);
-  col += uGold * uGuide.z * (guideRing * 1.4 + (1.0 - smoothstep(0.0, 0.46, gd)) * 0.18);
+  vec2 gq = abs(p - uGuide.xy);
+  float gbox = max(gq.x, gq.y);
+  float gfill = 1.0 - smoothstep(0.4, 0.47, gbox);
+  float grim = smoothstep(0.36, 0.42, gbox) * (1.0 - smoothstep(0.45, 0.48, gbox));
+  float throb = 0.5 + 0.5 * sin(t * 5.0);
+  col += uGold * uGuide.z * (gfill * (0.06 + 0.1 * throb) + grim * (0.3 + 0.4 * throb) + guideRing * 0.9);
 
   // Away from the board, fade into the night.
   col = mix(col, uFog, smoothstep(0.15, 3.4, outside));

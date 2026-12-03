@@ -23,9 +23,9 @@ const NEXT: Readonly<Record<Mirror, Mirror | null>> = { '/': '\\', '\\': null };
 const CARD_DELAY_MS = 1100;
 
 export const WIDTH = 'w-full max-w-[min(92vw,64vh)]';
-// The 3D coast runs edge to edge on phones and takes the height left over,
-// showing more sea above and below the board on tall screens.
-export const SCENE = 'w-full max-w-[min(100vw,70vh)] flex-1 min-h-64 max-h-[min(150vw,76vh)]';
+// The 3D coast runs edge to edge and takes the height left over: more sea
+// above and below the board on tall screens, and to its sides on wide ones.
+export const SCENE = 'w-full flex-1 min-h-64 max-h-[min(150vw,76vh)]';
 
 export const PRIMARY =
   'min-h-10 px-4 py-1.5 leading-tight rounded-full bg-[#ffd66e] text-[#1b1606] font-semibold cursor-pointer hover:bg-[#ffe08d] disabled:opacity-40 disabled:cursor-default';

@@ -182,7 +182,7 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
         ))}
       </div>
 
-      <main className="relative w-full max-w-[min(100vw,64vh)] flex-1 min-h-64 max-h-[min(112vw,64vh)]">
+      <main className="relative w-full flex-1 min-h-64 max-h-[min(112vw,64vh)]">
         <CoastScene
           board={board}
           trace={trace}

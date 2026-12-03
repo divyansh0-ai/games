@@ -123,7 +123,7 @@ export const buildSegments = (board: Board, trace: Trace, mirrors: Mirrors): Seg
     const ny = y + dz;
     if (nx < 0 || ny < 0 || nx >= size || ny >= size) {
       // Off the coast: the light carries on into the night and fades.
-      [0.55, 0.26, 0.09].forEach((brightness, j) => {
+      [0.45, 0.16, 0.04].forEach((brightness, j) => {
         segments.push({
           key: `${key}>${j}`,
           from: to.clone().add(new Vector3(dx * 0.5 * j, 0, dz * 0.5 * j)),

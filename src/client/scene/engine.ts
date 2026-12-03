@@ -53,7 +53,7 @@ import {
   makeShip,
   paintShip,
 } from './models.ts';
-import { numberTexture, radialTexture, starTexture } from './textures.ts';
+import { arrowTexture, numberTexture, radialTexture, starTexture } from './textures.ts';
 import type { Water } from './water.ts';
 import { createWater } from './water.ts';
 
@@ -237,6 +237,7 @@ export class CoastEngine {
   private readonly kit: Kit;
   private readonly radial: CanvasTexture;
   private readonly star: CanvasTexture;
+  private readonly arrow: CanvasTexture;
   private readonly environment: Texture;
   private readonly beam: BeamLayer;
   private readonly ripples: Ripples;
@@ -335,6 +336,7 @@ export class CoastEngine {
     this.scene.background = PAGE.clone();
     this.radial = radialTexture();
     this.star = starTexture();
+    this.arrow = arrowTexture();
     this.environment = nightEnvironment(this.renderer);
     this.kit = createKit(this.radial, this.environment);
 
@@ -461,6 +463,7 @@ export class CoastEngine {
     this.kit.dispose();
     this.radial.dispose();
     this.star.dispose();
+    this.arrow.dispose();
     this.environment.dispose();
     for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
@@ -852,7 +855,7 @@ export class CoastEngine {
       return;
     }
     if (!this.pointer) {
-      this.pointer = makePointer(this.kit);
+      this.pointer = makePointer(this.kit, this.arrow);
       this.scene.add(this.pointer.root);
       this.popIn(this.pointer.root, performance.now(), INTRO_MS + 500, 420);
     }
@@ -993,7 +996,7 @@ export class CoastEngine {
 
     // The first-tap pointer bobs over its tile.
     if (this.pointer) {
-      this.pointer.arrow.position.y = 0.72 + Math.sin(seconds * 4) * 0.07 * motion;
+      this.pointer.arrow.position.y = 0.34 + Math.abs(Math.sin(seconds * 3.2)) * 0.22 * motion;
     }
     const guiding = state !== null && state.guide !== null;
     this.guideAmount = approach(this.guideAmount, guiding ? 1 : 0, 4, dt);
