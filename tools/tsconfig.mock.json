@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../dist/types/mock",
+    "tsBuildInfoFile": "../dist/types/mock/tsconfig.tsbuildinfo",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": ".."
+  },
+  "include": ["./mock-server.ts", "../src/shared/**/*"],
+  "exclude": []
+}
