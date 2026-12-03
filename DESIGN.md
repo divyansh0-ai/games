@@ -50,7 +50,8 @@ Built (24 Nov). Not yet tried on Reddit.
 - Result card after solving: mirrors used against par, the share of players who
   hit par, current streak, and a heatmap of where other players put mirrors.
   It opens about a second after the solve, as a sheet over the coast, so the
-  celebration is seen first.
+  celebration is seen first. A tap outside it or Escape closes it, and the
+  header (with the mute button) stays usable above it.
 - "Share in the comments" posts a spoiler-free line as the player
   (`submitComment` with `runAs: 'USER'`): the coast's name, mirrors against
   par and the streak, never positions, so the comments become a scoreboard

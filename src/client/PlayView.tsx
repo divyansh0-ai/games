@@ -113,6 +113,16 @@ export const PlayView = (props: Props) => {
     return () => window.clearTimeout(timer);
   }, [cardDue]);
 
+  // Escape closes the card, as a tap outside it does.
+  useEffect(() => {
+    if (!cardOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCardOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cardOpen]);
+
   const tap = (cell: number) => {
     unlockAudio();
     buzz(8);
@@ -146,7 +156,8 @@ export const PlayView = (props: Props) => {
 
   return (
     <div className="flex flex-col items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] py-3 gap-3 overflow-hidden">
-      <header className={`${WIDTH} grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-1`}>
+      {/* Above the card's backdrop, so sound can be muted while it is open. */}
+      <header className={`${WIDTH} relative z-30 grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-1`}>
         <div className="flex items-center gap-1">{left}</div>
         <div className="text-center min-w-0">
           <p className="text-[11px] uppercase tracking-[0.18em] text-[#7f93ad] truncate">{kicker}</p>
@@ -219,11 +230,15 @@ export const PlayView = (props: Props) => {
       </footer>
       {cardOpen && (
         <div
-          className="fixed inset-0 z-20 flex items-end sm:items-center justify-center bg-linear-to-b from-transparent via-[#0a1424]/35 to-[#0a1424]/85 px-3 pb-3 sm:p-6 animate-fade-in"
+          className="fixed inset-0 z-20 flex items-end sm:items-center justify-center bg-linear-to-b from-transparent via-[#0a1424]/35 to-[#0a1424]/85 px-3 pt-16 pb-3 sm:px-6 sm:pb-6 animate-fade-in"
           role="dialog"
           aria-label="Coast lit"
+          onClick={(event) => {
+            // A tap on the backdrop, outside the card, closes it.
+            if (event.target === event.currentTarget) setCardOpen(false);
+          }}
         >
-          <div className="w-full max-w-[400px] max-h-[78vh] overflow-y-auto rounded-2xl bg-[#13233b]/95 border border-[#2a4468] p-5 text-center shadow-2xl animate-card-in">
+          <div className="w-full max-w-[400px] max-h-[min(78vh,100%)] overflow-y-auto rounded-2xl bg-[#13233b]/95 border border-[#2a4468] p-5 text-center shadow-2xl animate-card-in">
             <p className="text-[11px] uppercase tracking-[0.18em] text-[#ffd66e]">All ships lit</p>
             <p className="mt-2 text-3xl font-semibold">
               {mirrors.size}{' '}
