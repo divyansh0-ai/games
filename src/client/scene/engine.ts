@@ -102,6 +102,8 @@ export type SceneEvents = {
   onPirateSpotted: (cell: number) => void;
   // Lightning has struck; thunder follows.
   onLightning: () => void;
+  // The solve's celebration (ships sailing home) has finished.
+  onCelebrationEnd: () => void;
   // WebGL stopped working (for example the GPU was reset).
   onLost: () => void;
 };
@@ -323,7 +325,17 @@ export class CoastEngine {
   // Mirror count of the last celebrated solve, or null if not solved.
   private celebrated: number | null = null;
   private celebrationAt = -Infinity;
+  private celebrationEnd: number | null = null;
   private swinging = false;
+  // After a solve, the lit ships sail home to the lighthouse and the camera
+  // follows the first of them.
+  private voyage: {
+    start: number;
+    ships: Array<{ cell: number; ship: Ship; from: Vector3; to: Vector3; turn: number }>;
+  } | null = null;
+  // Screen space taken by bars over the canvas (CSS pixels), so the board
+  // fits between them.
+  private insets = { top: 0, bottom: 0 };
   private solveGlow = 0;
 
   // The sky and the weather and scenery that go with it.
@@ -504,6 +516,14 @@ export class CoastEngine {
     return cell !== null && this.canTap(cell) ? cell : null;
   }
 
+  // Bars drawn over the top and bottom of the canvas; the board fits between.
+  setInsets(top: number, bottom: number) {
+    if (top === this.insets.top && bottom === this.insets.bottom) return;
+    this.insets = { top, bottom };
+    this.fit();
+    if (!this.running && this.state) this.composer.render(0);
+  }
+
   // Highlights a tile (for a mouse hover or keyboard focus), or none.
   setHover(cell: number | null) {
     this.hoverCell = cell !== null && this.canTap(cell) ? cell : null;
@@ -672,12 +692,17 @@ export class CoastEngine {
       return { minX, minY, maxX, maxY };
     };
     const room = 2 * (1 - MARGIN);
+    // Between the bars: the board's height must fit there, centred on it.
+    const top = Math.min(this.insets.top, height * 0.4);
+    const bottom = Math.min(this.insets.bottom, height * 0.4);
+    const roomY = room * ((height - top - bottom) / height);
+    const centreY = (bottom - top) / height;
     let near = 2;
     let far = 200;
     for (let i = 0; i < 32; i++) {
       const mid = (near + far) / 2;
       const b = box(mid);
-      if (b.maxX - b.minX <= room && b.maxY - b.minY <= room) far = mid;
+      if (b.maxX - b.minX <= room && b.maxY - b.minY <= roomY) far = mid;
       else near = mid;
     }
     this.distance = far;
@@ -688,7 +713,7 @@ export class CoastEngine {
     const b = box(far);
     this.offset = {
       x: ((b.minX + b.maxX) / 2) * (width / 2),
-      y: -((b.minY + b.maxY) / 2) * (height / 2),
+      y: -((b.minY + b.maxY) / 2 - centreY) * (height / 2),
     };
     this.placeCamera(0, 0);
   }
@@ -1005,7 +1030,10 @@ export class CoastEngine {
     for (const cell of this.spotted) {
       if (!trace.spotted.has(cell)) this.spotted.delete(cell);
     }
-    if (!trace.solved) this.celebrated = null;
+    if (!trace.solved) {
+      this.celebrated = null;
+      this.endVoyage(false);
+    }
     this.refreshReach();
   }
 
@@ -1277,6 +1305,12 @@ export class CoastEngine {
     this.water.uniforms.uWave.value.set(sinceSolve * 6.5, Math.max(0, 1 - sinceSolve / 1.4));
     this.water.uniforms.uTime.value = seconds;
 
+    this.tickVoyage(now);
+    if (this.celebrationEnd !== null && now >= this.celebrationEnd) {
+      this.celebrationEnd = null;
+      this.events.onCelebrationEnd();
+    }
+
     // A small swing of the camera to celebrate.
     if (this.swinging) {
       const swing = clamp01((now - this.celebrationAt) / 1900);
@@ -1321,9 +1355,102 @@ export class CoastEngine {
     this.celebrate(state, now);
   }
 
+  // ---- Ships sailing home ---------------------------------------------
+
+  private startVoyage(state: SceneState, now: number) {
+    this.endVoyage(false);
+    const home = tileCentre(this.boardSize, state.board.lighthouse.cell);
+    const ships: NonNullable<CoastEngine['voyage']>['ships'] = [];
+    const count = state.board.ships.length;
+    state.board.ships.forEach((cell, i) => {
+      const tile = this.tiles.get(cell);
+      if (tile?.kind !== 'ship') return;
+      const at = tileCentre(this.boardSize, cell);
+      // Each ship moors on its own side of the lighthouse, fanned out.
+      const angle = Math.atan2(at.z - home.z, at.x - home.x) + (i - (count - 1) / 2) * 0.35;
+      ships.push({
+        cell,
+        ship: tile.model,
+        from: new Vector3(at.x, 0, at.z),
+        to: new Vector3(home.x + Math.cos(angle) * 0.85, 0, home.z + Math.sin(angle) * 0.85),
+        turn: tile.model.boat.rotation.y,
+      });
+    });
+    if (ships.length === 0) return;
+    // The camera follows the ship with the longest way home.
+    ships.sort((a, b) => b.from.distanceTo(b.to) - a.from.distanceTo(a.to));
+    this.voyage = { start: now, ships };
+  }
+
+  private static readonly SAIL_DELAY = 500;
+  private static readonly SAIL_MS = 2600;
+  private static readonly VOYAGE_MS = 3900;
+
+  private tickVoyage(now: number) {
+    const voyage = this.voyage;
+    if (!voyage) return;
+    const since = now - voyage.start;
+    const t = clamp01((since - CoastEngine.SAIL_DELAY) / CoastEngine.SAIL_MS);
+    const along = t * t * (3 - 2 * t);
+    for (const { ship, from, to, turn } of voyage.ships) {
+      const heading = Math.atan2(-(to.z - from.z), to.x - from.x);
+      let delta = heading - turn;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      ship.boat.rotation.y = turn + delta * clamp01(t * 5);
+      ship.root.position.set(from.x + (to.x - from.x) * along, 0, from.z + (to.z - from.z) * along);
+    }
+
+    // The camera comes down behind the first ship and follows it home.
+    const lead = voyage.ships[0];
+    if (lead) {
+      const inAmount = easeOutCubic(clamp01(since / 800));
+      const outAmount = easeOutCubic(clamp01((since - (CoastEngine.VOYAGE_MS - 800)) / 800));
+      const k = inAmount * (1 - outAmount);
+      const direction = new Vector3().subVectors(lead.to, lead.from).setY(0).normalize();
+      const at = lead.ship.root.position;
+      // Just behind and above the ship, looking past it to the lighthouse.
+      const chase = at.clone().addScaledVector(direction, -1.7).add(new Vector3(0, 1.5, 0));
+      const look = at.clone().addScaledVector(direction, 0.9).add(new Vector3(0, 0.2, 0));
+      const normal = this.direction(0, ELEVATION).multiplyScalar(this.distance);
+      const { width, height } = this.size;
+      this.camera.fov = FOV + (52 - FOV) * k;
+      this.camera.position.copy(normal.lerp(chase, k));
+      this.camera.lookAt(new Vector3().lerp(look, k));
+      this.camera.setViewOffset(width, height, this.offset.x * (1 - k), this.offset.y * (1 - k), width, height);
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld();
+    }
+    if (since >= CoastEngine.VOYAGE_MS) this.endVoyage(true);
+  }
+
+  // Puts the ships back on their tiles (popping in) and the camera back.
+  private endVoyage(animate: boolean) {
+    const voyage = this.voyage;
+    if (!voyage) return;
+    this.voyage = null;
+    const now = performance.now();
+    for (const { cell, ship, turn } of voyage.ships) {
+      ship.boat.rotation.y = turn;
+      this.place(ship.root, cell);
+      if (animate && this.tiles.get(cell)?.model === ship) this.popIn(ship.root, now, 0, 360);
+    }
+    this.camera.fov = FOV;
+    this.camera.updateProjectionMatrix();
+    this.placeCamera(0, 0);
+  }
+
   private celebrate(state: SceneState, now: number) {
     this.celebrationAt = now;
-    this.swinging = !this.reducedMotion;
+    // Ships sail home, unless the player asked for less motion: then a short
+    // camera-free celebration.
+    this.swinging = false;
+    if (this.reducedMotion) {
+      this.celebrationEnd = now + 900;
+    } else {
+      this.startVoyage(state, now);
+      this.celebrationEnd = now + CoastEngine.VOYAGE_MS + 100;
+    }
     const many = this.reducedMotion ? 0.3 : 1;
     state.board.ships.forEach((ship, i) => {
       const { x, z } = tileCentre(this.boardSize, ship);

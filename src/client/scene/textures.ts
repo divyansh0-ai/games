@@ -159,26 +159,48 @@ export const skullTexture = (): CanvasTexture => {
   return texture;
 };
 
-// A red warning badge with "!", shown over a pirate ship that sees the light.
+// A red danger badge with a skull and crossbones, shown over a pirate ship
+// that sees the light.
 export const alertTexture = (): CanvasTexture => {
   const size = 128;
   const { canvas, ctx } = canvasOf(size);
   if (ctx) {
-    ctx.shadowColor = 'rgba(255,70,50,0.95)';
+    ctx.shadowColor = 'rgba(255,60,40,0.95)';
     ctx.shadowBlur = 20;
-    ctx.fillStyle = '#ff4836';
+    ctx.fillStyle = '#e8322a';
     ctx.beginPath();
-    ctx.arc(64, 64, 40, 0, Math.PI * 2);
+    ctx.arc(64, 64, 42, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 5;
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(58, 36, 12, 36);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7;
+    for (const [x1, y1, x2, y2] of [
+      [40, 76, 88, 100],
+      [88, 76, 40, 100],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(x1 ?? 0, y1 ?? 0);
+      ctx.lineTo(x2 ?? 0, y2 ?? 0);
+      ctx.stroke();
+    }
     ctx.beginPath();
-    ctx.arc(64, 86, 7, 0, Math.PI * 2);
+    ctx.arc(64, 54, 20, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillRect(53, 62, 22, 16);
+    ctx.fillStyle = '#e8322a';
+    for (const x of [56, 72]) {
+      ctx.beginPath();
+      ctx.arc(x, 55, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillRect(57, 72, 2.5, 6);
+    ctx.fillRect(62.7, 72, 2.5, 6);
+    ctx.fillRect(68.5, 72, 2.5, 6);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

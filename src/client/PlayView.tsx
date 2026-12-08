@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CoastData, Mirror, Mirrors } from '../shared/coast.ts';
 import { parseCoast } from '../shared/coast.ts';
 import { skyFor } from '../shared/sky.ts';
@@ -22,15 +22,17 @@ import {
 } from './sound.ts';
 
 // Each tap cycles a water tile: empty, "/", "\", empty.
+
+// Mirrors are limited: two more than par. With none left, one must be taken
+// up before another goes down.
+const mirrorSupply = (par: number) => par + 2;
 const NEXT: Readonly<Record<Mirror, Mirror | null>> = { '/': '\\', '\\': null };
 
-// Long enough to watch the light reach the last ship before the card opens.
-const CARD_DELAY_MS = 1100;
+// The card opens when the celebration is over (the ships have sailed home);
+// this is only a fallback if that never comes.
+const CARD_FALLBACK_MS = 6000;
 
 export const WIDTH = 'w-full max-w-[min(92vw,64vh)]';
-// The 3D coast runs edge to edge and takes the height left over: more sea
-// above and below the board on tall screens, and to its sides on wide ones.
-export const SCENE = 'w-full flex-1 min-h-64 max-h-[min(150vw,76vh)]';
 
 export const PRIMARY =
   'min-h-10 px-4 py-1.5 leading-tight rounded-full bg-[#ffd66e] text-[#1b1606] font-semibold cursor-pointer hover:bg-[#ffe08d] disabled:opacity-40 disabled:cursor-default';
@@ -62,6 +64,17 @@ const SoundIcon = ({ on }: { on: boolean }) => (
     ) : (
       <path d="M16 9.5l5 5m0-5l-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
     )}
+  </svg>
+);
+
+// A small skull and crossbones, for the pirates' warning.
+const SkullIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+    <path d="M5 18.5l14-5M5 13.5l14 5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    <circle cx="12" cy="9" r="6" fill="currentColor" />
+    <rect x="9" y="12" width="6" height="4" rx="1" fill="currentColor" />
+    <circle cx="9.7" cy="9" r="1.6" fill="#1b0d0d" />
+    <circle cx="14.3" cy="9" r="1.6" fill="#1b0d0d" />
   </svg>
 );
 
@@ -105,6 +118,14 @@ export const PlayView = (props: Props) => {
   // Counts solves; each one opens the card a moment later. 0 means none due.
   const [cardDue, setCardDue] = useState(0);
   const [showHeat, setShowHeat] = useState(false);
+  // Set for a moment after a tap with no mirrors left.
+  const [outOfMirrors, setOutOfMirrors] = useState(false);
+  const supply = mirrorSupply(coast.par);
+  useEffect(() => {
+    if (!outOfMirrors) return;
+    const timer = window.setTimeout(() => setOutOfMirrors(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [outOfMirrors]);
 
   const board = useMemo(() => parseCoast(coast.map), [coast]);
   const sky = skyFor(coast);
@@ -121,9 +142,26 @@ export const PlayView = (props: Props) => {
 
   useEffect(() => {
     if (cardDue === 0) return;
-    const timer = window.setTimeout(() => setCardOpen(true), CARD_DELAY_MS);
+    const timer = window.setTimeout(() => setCardOpen(true), CARD_FALLBACK_MS);
     return () => window.clearTimeout(timer);
   }, [cardDue]);
+
+  // The coast fills the screen; the header and footer are glass bars over it,
+  // and the board fits between them.
+  const topBar = useRef<HTMLDivElement>(null);
+  const bottomBar = useRef<HTMLElement>(null);
+  const [insets, setInsets] = useState({ top: 0, bottom: 0 });
+  useEffect(() => {
+    const measure = () =>
+      setInsets({
+        top: Math.round(topBar.current?.getBoundingClientRect().height ?? 0),
+        bottom: Math.round(bottomBar.current?.getBoundingClientRect().height ?? 0),
+      });
+    const observer = new ResizeObserver(measure);
+    for (const bar of [topBar.current, bottomBar.current]) if (bar) observer.observe(bar);
+    measure();
+    return () => observer.disconnect();
+  }, []);
 
   // Rain falls on stormy coasts (heard once the audio starts).
   useEffect(() => {
@@ -150,6 +188,12 @@ export const PlayView = (props: Props) => {
     }
 
     const current = mirrors.get(cell);
+    if (current === undefined && mirrors.size >= supply) {
+      setOutOfMirrors(true);
+      buzz([20, 40, 20]);
+      return;
+    }
+    setOutOfMirrors(false);
     const nextMirror = current ? NEXT[current] : '/';
     playClick(current === undefined ? 'place' : nextMirror ? 'flip' : 'remove');
     const next = new Map(mirrors);
@@ -172,41 +216,17 @@ export const PlayView = (props: Props) => {
     }
   };
 
+  const page = liveStyle(sky, clock).page;
+  // Frosted glass tinted with the sky's own colour.
+  const glass = { backgroundColor: `${page}66` };
+  const spotted = trace.spotted.size > 0;
+
   return (
     <div
-      className="flex flex-col items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] py-3 gap-3 overflow-hidden transition-colors duration-700"
-      style={{ backgroundColor: liveStyle(sky, clock).page }}
+      className="relative h-full min-h-screen overflow-hidden text-[#e8eef7] transition-colors duration-700"
+      style={{ backgroundColor: page }}
     >
-      {/* Above the card's backdrop, so sound can be muted while it is open. */}
-      <header className={`${WIDTH} relative z-30 grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-1`}>
-        <div className="flex items-center gap-1">{left}</div>
-        <div className="text-center min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-[#7f93ad] truncate">
-            {kicker} · {liveName(sky, clock)}
-          </p>
-          <h1 className="text-lg font-semibold truncate">{coast.name}</h1>
-        </div>
-        <div className="flex items-center justify-end gap-1">
-          {right}
-          <MuteButton />
-        </div>
-      </header>
-
-      <div className={`${WIDTH} flex justify-between text-sm text-[#b7c6d9]`}>
-        <span aria-live="polite">
-          Ships lit{' '}
-          <strong className="text-[#ffd66e]">
-            {trace.litShips.size}/{board.ships.length}
-          </strong>
-        </span>
-        <span>
-          Mirrors <strong className="text-white">{mirrors.size}</strong>
-          <span className="text-[#7f93ad]"> · par {coast.par}</span>
-          {best !== null && <span className="text-[#7f93ad]"> · best {best}</span>}
-        </span>
-      </div>
-
-      <main className={`relative ${SCENE}`}>
+      <main className="absolute inset-0">
         <CoastScene
           board={board}
           trace={trace}
@@ -224,43 +244,99 @@ export const PlayView = (props: Props) => {
             playCannon();
             buzz([40, 60, 40]);
           }}
+          onCelebrationEnd={() => {
+            if (cardDue > 0) setCardOpen(true);
+          }}
           sky={sky}
           onLightning={playThunder}
+          insets={insets}
         />
       </main>
 
-      <footer className={`${WIDTH} flex flex-col gap-2`}>
-        {trace.spotted.size > 0 ? (
-          <p className="text-sm text-[#ff8a7a] text-center min-h-[1.25rem]" role="status">
-            Arr! Pirates see your light. Steer it away.
-          </p>
-        ) : (
-          <p className="text-sm text-[#9fb3cc] text-center min-h-[1.25rem]">
-            {showHeat
-              ? 'Brighter tiles held more players’ mirrors.'
-              : guide !== null
-                ? 'Tap the glowing tile to place a mirror.'
-                : (coast.hint ?? '')}
-          </p>
-        )}
-        <div className="flex justify-center gap-2">
-          {canShowHeat && !cardOpen && (
-            <button className={PILL} onClick={() => setShowHeat((on) => !on)} aria-pressed={showHeat}>
-              {showHeat ? 'Hide others' : 'Others'}
-            </button>
+      {/* Danger: red at the edges of the screen while pirates see the light. */}
+      {spotted && <div className="pointer-events-none absolute inset-0 z-10 danger-glow animate-danger" />}
+
+      {/* Above the card's backdrop, so sound can be muted while it is open. */}
+      <div
+        ref={topBar}
+        className="absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 pt-3 pb-2.5 px-3 backdrop-blur-sm border-b border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
+        style={glass}
+      >
+        <header className={`${WIDTH} grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-1`}>
+          <div className="flex items-center gap-1">{left}</div>
+          <div className="text-center min-w-0">
+            <p className="text-[11px] uppercase tracking-[0.12em] text-[#b7c6d9] truncate">
+              {kicker} · {liveName(sky, clock)}
+            </p>
+            <h1 className="text-lg font-semibold truncate drop-shadow">{coast.name}</h1>
+          </div>
+          <div className="flex items-center justify-end gap-1">
+            {right}
+            <MuteButton />
+          </div>
+        </header>
+
+        <div className={`${WIDTH} flex justify-between text-sm text-[#d4deea]`}>
+          <span aria-live="polite">
+            Ships lit{' '}
+            <strong className="text-[#ffd66e]">
+              {trace.litShips.size}/{board.ships.length}
+            </strong>
+          </span>
+          <span>
+            Mirrors{' '}
+            <strong className={mirrors.size >= supply ? 'text-[#ffb36b]' : 'text-white'}>
+              {mirrors.size}/{supply}
+            </strong>
+            <span className="text-[#b7c6d9]"> · par {coast.par}</span>
+            {best !== null && <span className="text-[#b7c6d9]"> · best {best}</span>}
+          </span>
+        </div>
+      </div>
+
+      <footer
+        ref={bottomBar}
+        className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 pt-2.5 pb-3 px-3 backdrop-blur-sm border-t border-white/10"
+        style={glass}
+      >
+        <div className={`${WIDTH} flex flex-col gap-2`}>
+          {outOfMirrors ? (
+            <p className="text-sm font-semibold text-[#ffb36b] text-center min-h-[1.25rem]" role="status">
+              No mirrors left. Tap one until it lifts, then place it again.
+            </p>
+          ) : spotted ? (
+            <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-[#ff8a7a] text-center min-h-[1.25rem]" role="status">
+              <SkullIcon />
+              Arr! Pirates see your light. Steer it away.
+            </p>
+          ) : (
+            <p className="text-sm text-[#d4deea] text-center min-h-[1.25rem]">
+              {showHeat
+                ? 'Brighter tiles held more players’ mirrors.'
+                : guide !== null
+                  ? 'Tap the glowing tile to place a mirror.'
+                  : (coast.hint ?? '')}
+            </p>
           )}
-          {props.footerActions}
-          <button
-            className={PILL}
-            onClick={() => {
-              setMirrors(new Map());
-              setCardOpen(false);
-              setCardDue(0);
-            }}
-            disabled={mirrors.size === 0}
-          >
-            Clear
-          </button>
+          <div className="flex justify-center gap-2">
+            {canShowHeat && !cardOpen && (
+              <button className={PILL} onClick={() => setShowHeat((on) => !on)} aria-pressed={showHeat}>
+                {showHeat ? 'Hide others' : 'Others'}
+              </button>
+            )}
+            {props.footerActions}
+            <button
+              className={PILL}
+              onClick={() => {
+                setMirrors(new Map());
+                setCardOpen(false);
+                setCardDue(0);
+              }}
+              disabled={mirrors.size === 0}
+            >
+              Clear
+            </button>
+          </div>
         </div>
       </footer>
       {cardOpen && (

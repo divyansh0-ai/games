@@ -35,6 +35,8 @@ Avoid: word games (already won many times), anything that copies a past winner
   reaches a pirate can still steer it away, so searching along the beam still
   finds every minimal solution (the unit tests check it against brute force
   on random coasts with pirates).
+- Mirrors are limited to par + 2 per coast (shown as "Mirrors 3/4"); with
+  none left a tap on empty water is refused with a message.
 - Score is the number of mirrors used. **Par** is the minimum, worked out by the
   solver. Matching par is a perfect solve.
 
@@ -149,6 +151,17 @@ Rebuilt in 3D on 3 December, with the same rules.
   colour, the header ("Practice 4/10 · Evening") and the feed splash follow
   too. A coast's own `sky` now only matters for storms. localStorage
   `lightkeeper.hour` fixes the hour for testing.
+- **Ships sail home** (8 December). On a solve the lit ships sail to moorings
+  round the lighthouse (2.6 s) while the camera comes down behind the ship
+  with the longest way home and follows it, then pulls back; the ships pop
+  back onto their tiles and the result card opens (an engine event,
+  `onCelebrationEnd`, with a 6 s fallback). Reduced motion skips it.
+- **Glass bars.** The coast fills the screen; the header and footer are
+  frosted glass tinted with the sky's colour, and the engine fits the board
+  between them (`setInsets`).
+- **Pirate danger.** A pirate in the light gets a red badge with a skull and
+  crossbones over it, the screen's edges pulse red, and the warning line
+  shows a skull.
 - **Board in the sea.** The board is drawn as the same water as the open
   sea, a little lighter in each tile's middle, with soft edges and thin grid
   lines (slightly darker than the water with a faint light edge, so they

@@ -29,6 +29,11 @@ type Props = {
   sky?: Sky;
   // Lightning has struck; time for thunder.
   onLightning?: () => void;
+  // The solve's celebration is over (in 3D, the ships have sailed home).
+  onCelebrationEnd?: () => void;
+  // Bars over the top and bottom of the scene (CSS pixels): the board fits
+  // between them.
+  insets?: { top: number; bottom: number };
 };
 
 // A press that moves further than this is a drag (such as a scroll), not a tap.
@@ -51,6 +56,8 @@ export const CoastScene = (props: Props) => {
   const { board, trace, mirrors, onTap, heat, editing } = props;
   const guide = props.guide ?? null;
   const sky = props.sky ?? 'night';
+  const insetTop = props.insets?.top ?? 0;
+  const insetBottom = props.insets?.bottom ?? 0;
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<CoastEngine | null>(null);
   const buttons = useRef(new Map<number, HTMLButtonElement>());
@@ -80,6 +87,7 @@ export const CoastScene = (props: Props) => {
         onAllLit: () => latest.current.onAllLit?.(),
         onPirateSpotted: (cell) => latest.current.onPirateSpotted?.(cell),
         onLightning: () => latest.current.onLightning?.(),
+        onCelebrationEnd: () => latest.current.onCelebrationEnd?.(),
         onLost: () => setMode('flat'),
       });
     } catch (error) {
@@ -93,6 +101,10 @@ export const CoastScene = (props: Props) => {
       engine.dispose();
     };
   }, [mode]);
+
+  useEffect(() => {
+    engineRef.current?.setInsets(insetTop, insetBottom);
+  }, [insetTop, insetBottom, mode]);
 
   useEffect(() => {
     engineRef.current?.update({ board, trace, mirrors, heat, editing, guide, sky });
@@ -114,11 +126,15 @@ export const CoastScene = (props: Props) => {
     for (const cell of trace.spotted) {
       if (!before.spotted.has(cell)) latest.current.onPirateSpotted?.(cell);
     }
-    if (trace.solved && !before.solved) latest.current.onAllLit?.();
+    if (trace.solved && !before.solved) {
+      latest.current.onAllLit?.();
+      latest.current.onCelebrationEnd?.();
+    }
   }, [trace, mode, editing]);
 
   if (mode === 'flat') {
     return (
+      <div className="w-full h-full" style={{ paddingTop: insetTop, paddingBottom: insetBottom }}>
       <CoastBoard
         board={board}
         trace={trace}
@@ -128,6 +144,7 @@ export const CoastScene = (props: Props) => {
         editing={editing}
         guide={guide}
       />
+      </div>
     );
   }
 

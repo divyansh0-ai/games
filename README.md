@@ -24,7 +24,13 @@ night, and players can build coasts of their own.
    doesn't count until you steer the light away.
 5. Light every ship, with no pirate in the light, to win.
 6. Use as few mirrors as you can. Matching **par** (the fewest possible) counts
-   as a perfect solve.
+   as a perfect solve. Mirrors are limited: each coast gives you par + 2
+   ("Mirrors 3/4"). With none left, lift one before placing another.
+
+When every ship is lit, they sail home to the lighthouse and the camera
+follows one of them in, then the result card opens. The header and footer
+are frosted glass over the coast, which fills the screen. While a pirate
+sees your light, the screen's edges glow red and a skull marks the ship.
 
 The coast is drawn in 3D: a sea with islands, wooded hills and mountains
 around the board, a lighthouse whose beam travels out tile by tile, ships
