@@ -60,8 +60,8 @@ import {
 } from './models.ts';
 import type { Scenery } from './scenery.ts';
 import { makeScenery } from './scenery.ts';
-import type { SkyStyle } from './skies.ts';
-import { SKY_STYLES } from './skies.ts';
+import type { SkyStyle } from '../../shared/skies.ts';
+import { SKY_STYLES, liveStyle } from '../../shared/skies.ts';
 import type { Bolt, Flock, Rain } from './weather.ts';
 import { makeBolt, makeFlock, makeRain } from './weather.ts';
 import {
@@ -327,6 +327,8 @@ export class CoastEngine {
 
   // The sky and the weather and scenery that go with it.
   private style: SkyStyle = SKY_STYLES.night;
+  private sky: Sky = 'night';
+  private clockAt = 0;
   private scenery: Scenery | null = null;
   private scenerySeed = 1;
   private rain: Rain | null = null;
@@ -714,7 +716,29 @@ export class CoastEngine {
   // ---- Skies and weather ----------------------------------------------
 
   private applySky(sky: Sky) {
-    const style = SKY_STYLES[sky];
+    this.sky = sky;
+    this.paintSky(liveStyle(sky, new Date()));
+    this.buildScenery();
+    this.buildWeather();
+  }
+
+  // Which weather a sky brings; when it changes as the day goes by, the
+  // weather is rebuilt (birds come out in the morning, shooting stars at night).
+  private static weatherOf(style: SkyStyle) {
+    return `${style.rain > 0}${style.lightning}${style.meteors}${style.birds}`;
+  }
+
+  // Follows the clock: called every couple of seconds.
+  private followClock(now: number) {
+    if (this.sky === 'storm' || now - this.clockAt < 2000) return;
+    this.clockAt = now;
+    const next = liveStyle(this.sky, new Date());
+    const weatherChanged = CoastEngine.weatherOf(next) !== CoastEngine.weatherOf(this.style);
+    this.paintSky(next);
+    if (weatherChanged) this.buildWeather();
+  }
+
+  private paintSky(style: SkyStyle) {
     this.style = style;
     paintSea(this.water.uniforms, style);
     this.keyLight.color.set(style.key);
@@ -728,11 +752,15 @@ export class CoastEngine {
     this.renderer.toneMappingExposure = style.exposure;
     this.bloom.strength = style.bloom;
     this.scene.background = new Color(style.page);
-    this.scene.fog = new Fog(tint(style.haze), this.distance + style.fogNear, this.distance + style.fogFar);
+    if (this.scene.fog instanceof Fog) {
+      this.scene.fog.color.copy(tint(style.haze));
+      this.scene.fog.near = this.distance + style.fogNear;
+      this.scene.fog.far = this.distance + style.fogFar;
+    } else {
+      this.scene.fog = new Fog(tint(style.haze), this.distance + style.fogNear, this.distance + style.fogFar);
+    }
     const page = this.edge.uniforms.uPage;
     if (page) page.value = new Vector3(...srgbOf(style.page));
-    this.buildScenery();
-    this.buildWeather();
   }
 
   private buildScenery() {
@@ -740,7 +768,7 @@ export class CoastEngine {
       this.scene.remove(this.scenery.group);
       this.scenery.dispose();
     }
-    this.scenery = makeScenery(this.boardSize, this.scenerySeed, this.style.snow, this.radial);
+    this.scenery = makeScenery(this.boardSize, this.scenerySeed, this.sky !== 'storm', this.radial);
     this.scene.add(this.scenery.group);
   }
 
@@ -782,6 +810,7 @@ export class CoastEngine {
 
   // Rain, lightning, shooting stars and birds, each frame.
   private tickWeather(now: number, seconds: number) {
+    this.followClock(now);
     const style = this.style;
     this.scenery?.tick(seconds);
     this.flock?.tick(seconds);

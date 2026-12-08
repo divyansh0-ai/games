@@ -9,6 +9,7 @@ import { formatDay } from '../shared/daily.ts';
 import { emptyDraft } from '../shared/draft.ts';
 import type { PuzzleResponse, SolveResponse } from '../shared/api.ts';
 import { shareLine } from '../shared/share.ts';
+import { readFixedHour } from './clock.ts';
 import { fetchPuzzle, joinSubreddit, postComment, submitSolution } from './api.ts';
 import type { Draft } from './Editor.tsx';
 import { Editor } from './Editor.tsx';
@@ -68,7 +69,7 @@ const toast = (text: string, success = false) => {
 const kicker = (puzzle: PuzzleResponse) => {
   if (puzzle.kind === 'community') return `By u/${puzzle.author ?? 'someone'}`;
   if (!puzzle.day) return 'Tonight';
-  if (puzzle.isToday) return `Tonight · ${formatDay(puzzle.day)}`;
+  if (puzzle.isToday) return formatDay(puzzle.day);
   return `From ${formatDay(puzzle.day)}`;
 };
 
@@ -213,7 +214,7 @@ export const App = () => {
     <PlayView
       key={`practice-${coast.id}`}
       coast={coast}
-      kicker={`Practice ${practiceIndex + 1} of ${COASTS.length}`}
+      kicker={`Practice ${practiceIndex + 1}/${COASTS.length}`}
       left={
         <button
           className={ROUND}
@@ -384,6 +385,8 @@ const PostSummary = ({ saving, isToday }: { saving: Saving; isToday: boolean }) 
     </div>
   );
 };
+
+readFixedHour();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

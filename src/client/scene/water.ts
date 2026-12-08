@@ -1,4 +1,4 @@
-import type { SkyStyle, Tint } from './skies.ts';
+import type { SkyStyle, Tint } from '../../shared/skies.ts';
 import {
   Color,
   DataTexture,
@@ -147,7 +147,7 @@ void main() {
   // Signed distance from the board's edge: negative on the board.
   vec2 q = abs(p) - vec2(halfSize);
   float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-  float onBoard = 1.0 - smoothstep(-0.04, 0.3, outside);
+  float onBoard = 1.0 - smoothstep(-0.12, 0.45, outside);
 
   // Waves, higher and faster in a storm, glassy on a clear starry night.
   float tw = t * uWaveSpeed;
@@ -163,11 +163,12 @@ void main() {
   vec2 local = fract(p + halfSize) - 0.5;
   float edge = 0.5 - max(abs(local.x), abs(local.y));
   float tileShade = smoothstep(0.0, 0.24, edge);
-  vec3 col = mix(uDeep, uTile, onBoard * (0.62 + 0.38 * tileShade));
+  // The board is the same sea, only a little lighter in each tile's middle.
+  vec3 col = mix(uDeep, uTile, onBoard * (0.22 + 0.33 * tileShade));
   float aa = fwidth(edge) * 1.5;
   float grid = 1.0 - smoothstep(0.004, 0.016 + aa, edge);
   // On a solve the lines between tiles turn gold.
-  col += mix(vec3(0.035, 0.06, 0.095), uGold * 0.3, uSolve) * grid * onBoard;
+
 
   // The sky on the water: more of it on the open sea than on the board.
   float facing = max(dot(n, v), 0.0);
@@ -175,12 +176,16 @@ void main() {
   vec3 r = reflect(-v, n);
   vec3 sky = mix(uSkyLow, uSkyHigh, smoothstep(0.4, 0.98, r.y));
   float open = smoothstep(0.3, 5.0, outside);
-  col = mix(col, sky, clamp(fres * 0.55 + uSkyReflect * open, 0.0, 1.0));
+  col = mix(col, sky, clamp(fres * 0.55 + uSkyReflect * mix(0.35, 1.0, open), 0.0, 1.0));
+  // The grid: lines a little darker than the water with a faint light edge,
+  // so they read on a bright day and a dark night alike; gold after a solve.
+  float line = grid * onBoard;
+  col = col * (1.0 - 0.24 * line * (1.0 - uSolve)) + mix(uTile * 0.2 + 0.01, uGold * 0.3, uSolve) * line;
   col *= 0.8 + 0.3 * max(dot(n, uMoonDir), 0.0);
 
   // Stars and the Milky Way, seen in the water on clear nights.
   vec2 s = r.xz / (r.y + 0.3);
-  float seen = (0.35 + fres) * mix(1.0, 0.45, onBoard);
+  float seen = (0.35 + fres) * mix(1.0, 0.7, onBoard);
   if (uStars > 0.0) {
     vec2 axis = normalize(vec2(0.85, -0.53));
     float across = dot(s - vec2(0.0, -0.55), vec2(-axis.y, axis.x));

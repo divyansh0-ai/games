@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { CoastData, Mirror, Mirrors } from '../shared/coast.ts';
 import { parseCoast } from '../shared/coast.ts';
 import { skyFor } from '../shared/sky.ts';
-import { SKY_STYLES } from './scene/skies.ts';
+import { liveName, liveStyle } from '../shared/skies.ts';
 import { traceBeam } from '../shared/beam.ts';
 import { CoastScene } from './scene/CoastScene.tsx';
 import { guideCell, markGuided, needsGuide } from './guide.ts';
@@ -108,6 +108,12 @@ export const PlayView = (props: Props) => {
 
   const board = useMemo(() => parseCoast(coast.map), [coast]);
   const sky = skyFor(coast);
+  // The sky follows the player's clock (see skies.ts); check it each minute.
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const trace = useMemo(() => traceBeam(board, mirrors), [board, mirrors]);
   // On the first coast a player ever opens, point at a good first tile.
   const [guide, setGuide] = useState<number | null>(() => (needsGuide() ? guideCell(board) : null));
@@ -169,13 +175,15 @@ export const PlayView = (props: Props) => {
   return (
     <div
       className="flex flex-col items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] py-3 gap-3 overflow-hidden transition-colors duration-700"
-      style={{ backgroundColor: SKY_STYLES[sky].page }}
+      style={{ backgroundColor: liveStyle(sky, clock).page }}
     >
       {/* Above the card's backdrop, so sound can be muted while it is open. */}
       <header className={`${WIDTH} relative z-30 grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-1`}>
         <div className="flex items-center gap-1">{left}</div>
         <div className="text-center min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-[#7f93ad] truncate">{kicker}</p>
+          <p className="text-[11px] uppercase tracking-[0.12em] text-[#7f93ad] truncate">
+            {kicker} · {liveName(sky, clock)}
+          </p>
           <h1 className="text-lg font-semibold truncate">{coast.name}</h1>
         </div>
         <div className="flex items-center justify-end gap-1">

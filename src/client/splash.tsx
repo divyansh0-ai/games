@@ -8,8 +8,9 @@ import type { Board } from '../shared/coast.ts';
 import { STEP, cellXY, parseCoast } from '../shared/coast.ts';
 import { dayNumber, formatDay } from '../shared/daily.ts';
 import type { Sky } from '../shared/sky.ts';
-import { SKY_NAMES, skyFor } from '../shared/sky.ts';
-import { SKY_STYLES } from './scene/skies.ts';
+import { skyFor } from '../shared/sky.ts';
+import { liveName, liveStyle } from '../shared/skies.ts';
+import { readFixedHour } from './clock.ts';
 import { fetchPuzzle } from './api.ts';
 
 // The small view shown in the feed. It loads the post's coast to show what
@@ -34,7 +35,7 @@ const COLORS = {
 // are, and which way the light starts. No mirrors, so nothing is given away.
 const CoastMap = ({ board, sky }: { board: Board; sky: Sky }) => {
   const { size, tiles, lighthouse } = board;
-  const tile = SKY_STYLES[sky].tile;
+  const tile = liveStyle(sky, new Date()).tile;
   const water = typeof tile === 'string' ? tile : COLORS.water;
   const [lx, ly] = cellXY(size, lighthouse.cell);
   const [dx, dy] = STEP[lighthouse.facing];
@@ -148,7 +149,7 @@ const Live = ({ puzzle, sky }: { puzzle: PuzzleResponse; sky: Sky }) => {
         <p className="text-[11px] uppercase tracking-[0.18em] text-[#7f93ad]">{kicker(puzzle)}</p>
         <h1 className="text-2xl font-semibold leading-tight">{puzzle.coast.name}</h1>
         <p className="text-sm text-[#b7c6d9]">
-          {SKY_NAMES[sky]} · par {puzzle.coast.par} ·{' '}
+          {liveName(sky, new Date())} · par {puzzle.coast.par} ·{' '}
           {solvers === 0
             ? 'be the first to light it'
             : `${plural(solvers, 'keeper', 'keepers')} lit it, ${atPar} at par`}
@@ -200,7 +201,7 @@ export const Splash = () => {
 
   // The card takes the colours of the coast's sky.
   const sky = state.status === 'ready' ? skyFor(state.puzzle.coast) : 'night';
-  const { glow, page } = SKY_STYLES[sky];
+  const { glow, page } = liveStyle(sky, new Date());
 
   return (
     <div
@@ -217,6 +218,8 @@ export const Splash = () => {
     </div>
   );
 };
+
+readFixedHour();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
