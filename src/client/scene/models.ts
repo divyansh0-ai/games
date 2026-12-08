@@ -30,9 +30,10 @@ export const BEAM_Y = 0.22;
 export const LAMP_Y = 0.815;
 
 // Colours above 1 are brighter than white and make the bloom glow.
-export const BEAM_CORE = new Color(2.8, 2.15, 0.95);
-export const BEAM_GLOW = new Color(1.0, 0.62, 0.24);
-const LAMP_HOT = new Color(6.0, 4.6, 2.2);
+// Bright enough to glow, soft enough to look at for a while.
+export const BEAM_CORE = new Color(1.75, 1.32, 0.62);
+export const BEAM_GLOW = new Color(0.62, 0.38, 0.15);
+const LAMP_HOT = new Color(3.4, 2.6, 1.3);
 const LANTERN_LIT = new Color(5.0, 3.4, 1.3);
 const LANTERN_DARK = new Color('#4a3d2a');
 // A pirate's lantern smoulders red in the dark and blazes when spotted.
@@ -134,6 +135,9 @@ export const createKit = (radial: Texture, env: Texture, emblem: Texture) => {
     topSail: new PlaneGeometry(0.22, 0.12),
     flag: new PlaneGeometry(0.13, 0.09),
     yard: new CylinderGeometry(0.009, 0.009, 0.36, 4),
+    unit: new BoxGeometry(1, 1, 1),
+    funnel: new CylinderGeometry(0.032, 0.037, 0.12, 10),
+    funnelTop: new CylinderGeometry(0.034, 0.034, 0.03, 10),
     pontoon: new BoxGeometry(0.72, 0.05, 0.12),
     buoy: new SphereGeometry(0.075, 10, 6),
     frame: new BoxGeometry(0.76, 0.3, 0.04),
@@ -150,6 +154,9 @@ export const createKit = (radial: Texture, env: Texture, emblem: Texture) => {
     rock: new MeshStandardMaterial({ color: '#5d6878', roughness: 0.92, flatShading: true }),
     hull: new MeshStandardMaterial({ color: '#7a5638', roughness: 0.8, flatShading: true, side: DoubleSide }),
     cabin: new MeshStandardMaterial({ color: '#b48a5c', roughness: 0.8, flatShading: true }),
+    linerHull: new MeshStandardMaterial({ color: '#1e2b3d', roughness: 0.55, metalness: 0.2, flatShading: true, side: DoubleSide }),
+    white: new MeshStandardMaterial({ color: '#ebe8e0', roughness: 0.5, flatShading: true }),
+    funnel: new MeshStandardMaterial({ color: '#b8352b', roughness: 0.55, flatShading: true }),
     pirateHull: new MeshStandardMaterial({ color: '#3d2b22', roughness: 0.85, flatShading: true, side: DoubleSide }),
     blackSail: new MeshStandardMaterial({ color: '#ffffff', map: emblem, roughness: 0.95, side: DoubleSide }),
     darkSail: new MeshStandardMaterial({ color: '#2a2d36', roughness: 0.95, side: DoubleSide, flatShading: true }),
@@ -325,7 +332,7 @@ export type Crystal = {
 };
 
 export const CRYSTAL_DIM = new Color('#1f7fa8');
-export const CRYSTAL_LIT = new Color(0.3, 1.1, 1.45);
+export const CRYSTAL_LIT = new Color(0.24, 0.82, 1.08);
 
 export const makeCrystal = (kit: Kit, seed: number): Crystal => {
   const random = seeded(seed);
@@ -376,10 +383,23 @@ export type Ship = {
   lit: number;
   // Lit by the beam right now (lit eases towards this).
   on: boolean;
+  // How brightly the sails (or a liner's windows) glow when lit.
+  glow: number;
   dispose: () => void;
 };
 
-export const makeShip = (kit: Kit, seed: number): Ship => {
+export type ShipDesign = 'sloop' | 'galleon' | 'liner';
+
+// A coast's ships take turns through the designs, so each coast has a mix.
+const SHIP_DESIGNS: readonly ShipDesign[] = ['galleon', 'liner', 'sloop'];
+
+export const shipDesign = (order: number): ShipDesign =>
+  SHIP_DESIGNS[((order % SHIP_DESIGNS.length) + SHIP_DESIGNS.length) % SHIP_DESIGNS.length] ?? 'sloop';
+
+// Three kinds of ship, picked by the tile: a little sloop, an old three-masted
+// galleon with square sails and a high stern, and a modern ocean liner with
+// funnels and rows of windows that light up when the beam reaches it.
+export const makeShip = (kit: Kit, seed: number, design: ShipDesign): Ship => {
   const random = seeded(seed);
   const { geo, mat } = kit;
   const root = new Group();
@@ -388,42 +408,108 @@ export const makeShip = (kit: Kit, seed: number): Ship => {
   root.add(light.mesh);
 
   const boat = new Group();
-  // Mostly side-on to the camera so the sails show.
-  boat.rotation.y = (random() - 0.5) * 1.1 + (random() < 0.5 ? 0 : Math.PI);
-  boat.scale.setScalar(1.25);
+  // Sloops and liners side-on, so their sails and windows show; galleons at
+  // three-quarters, so their square sails do.
+  boat.rotation.y =
+    design === 'galleon'
+      ? -Math.PI / 2 + (random() < 0.5 ? -0.7 : 0.7)
+      : (random() - 0.5) * 1.1 + (random() < 0.5 ? 0 : Math.PI);
+  boat.scale.setScalar(design === 'sloop' ? 1.25 : 1.2);
   root.add(boat);
 
-  const hull = mat.hull.clone();
+  const hull = (design === 'liner' ? mat.linerHull : mat.hull).clone();
   hull.emissive = new Color(1.0, 0.55, 0.2);
   hull.emissiveIntensity = 0;
-  boat.add(mesh(geo.hull, hull, 0.04));
-  const cabin = mesh(geo.cabin, mat.cabin, 0.16);
-  cabin.position.x = -0.1;
-  boat.add(cabin);
-  const mast = mesh(geo.mast, mat.mast, 0.37);
-  mast.position.x = 0.01;
-  boat.add(mast);
-
   const sails = new MeshStandardMaterial({
-    color: '#d9dee8',
+    color: design === 'liner' ? '#1b222c' : design === 'galleon' ? '#e9ddc2' : '#d9dee8',
     emissive: new Color(1.0, 0.62, 0.26),
     emissiveIntensity: 0,
     roughness: 0.9,
     side: DoubleSide,
     flatShading: true,
   });
-  const sail = mesh(geo.sail, sails, 0.09);
-  sail.position.x = 0.0;
-  boat.add(sail);
-  const jib = mesh(geo.jib, sails, 0.09);
-  boat.add(jib);
-
   const lantern = new MeshBasicMaterial({ color: LANTERN_DARK.clone() });
-  const lamp = mesh(geo.lantern, lantern, 0.63);
-  lamp.position.x = 0.01;
-  boat.add(lamp);
   const { sprite, material: halo } = glowSprite(kit, new Color(1.0, 0.7, 0.32), 0.9, 0);
-  sprite.position.set(0.01, 0.63, 0);
+  const lamp = mesh(geo.lantern, lantern);
+  const box = (material: Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+    const part = mesh(geo.unit, material, y);
+    part.position.x = x;
+    part.position.z = z;
+    part.scale.set(sx, sy, sz);
+    boat.add(part);
+    return part;
+  };
+  let lampAt: [number, number] = [0.01, 0.63];
+
+  if (design === 'sloop') {
+    boat.add(mesh(geo.hull, hull, 0.04));
+    const cabin = mesh(geo.cabin, mat.cabin, 0.16);
+    cabin.position.x = -0.1;
+    boat.add(cabin);
+    const mast = mesh(geo.mast, mat.mast, 0.37);
+    mast.position.x = 0.01;
+    boat.add(mast);
+    boat.add(mesh(geo.sail, sails, 0.09));
+    boat.add(mesh(geo.jib, sails, 0.09));
+  } else if (design === 'galleon') {
+    const body = mesh(geo.hull, hull, 0.04);
+    body.scale.set(1.12, 1.3, 1.15);
+    boat.add(body);
+    box(mat.cabin, -0.19, 0.17, 0, 0.13, 0.1, 0.18);
+    box(mat.hull, 0.2, 0.15, 0, 0.06, 0.05, 0.11);
+    const masts: Array<[number, number, number]> = [
+      [0.13, 0.36, 0.7],
+      [0.0, 0.42, 0.85],
+      [-0.12, 0.38, 0.62],
+    ];
+    for (const [x, height, size] of masts) {
+      const mast = mesh(geo.mast, mat.mast, height);
+      mast.position.x = x;
+      mast.scale.y = 1.05;
+      boat.add(mast);
+      const tiers: Array<[number, number]> = [
+        [height - 0.06, size],
+        [height + 0.12, size * 0.72],
+      ];
+      for (const [y, scale] of tiers) {
+        const sail = mesh(geo.squareSail, sails, y);
+        sail.rotation.y = Math.PI / 2;
+        sail.position.x = x + 0.01;
+        sail.scale.set(scale, scale * 0.62, 1);
+        boat.add(sail);
+      }
+    }
+    lampAt = [-0.21, 0.3];
+  } else {
+    const body = mesh(geo.hull, hull, 0.04);
+    body.scale.set(1.4, 0.9, 0.95);
+    boat.add(body);
+    box(mat.white, -0.03, 0.16, 0, 0.44, 0.07, 0.13);
+    box(mat.white, -0.05, 0.225, 0, 0.3, 0.06, 0.11);
+    box(mat.white, 0.14, 0.235, 0, 0.06, 0.04, 0.12);
+    // Rows of windows, dark until the beam lights the ship.
+    box(sails, -0.03, 0.165, 0, 0.446, 0.022, 0.134);
+    box(sails, -0.05, 0.228, 0, 0.304, 0.02, 0.114);
+    for (const x of [0.06, -0.05, -0.16]) {
+      const funnel = mesh(geo.funnel, mat.funnel, 0.31);
+      funnel.position.x = x;
+      funnel.rotation.z = 0.14;
+      boat.add(funnel);
+      const top = mesh(geo.funnelTop, mat.iron, 0.375);
+      top.position.x = x - 0.01;
+      top.rotation.z = 0.14;
+      boat.add(top);
+    }
+    const mast = mesh(geo.mast, mat.mast, 0.3);
+    mast.position.x = 0.22;
+    mast.scale.y = 0.45;
+    boat.add(mast);
+    lampAt = [0.22, 0.42];
+  }
+
+  lamp.position.set(lampAt[0], lampAt[1], 0);
+  boat.add(lamp);
+  sprite.position.set(lampAt[0], lampAt[1], 0);
   boat.add(sprite);
 
   return {
@@ -437,6 +523,7 @@ export const makeShip = (kit: Kit, seed: number): Ship => {
     phase: random() * Math.PI * 2,
     lit: 0,
     on: false,
+    glow: design === 'liner' ? 1.5 : design === 'galleon' ? 0.6 : 0.9,
     dispose: () => {
       hull.dispose();
       sails.dispose();
@@ -450,7 +537,7 @@ export const makeShip = (kit: Kit, seed: number): Ship => {
 // Sets a ship's lantern, sails and light pool for how lit it is (0 to 1).
 export const paintShip = (ship: Ship, lit: number) => {
   ship.lantern.color.copy(LANTERN_DARK).lerp(LANTERN_LIT, lit);
-  ship.sails.emissiveIntensity = 0.9 * lit;
+  ship.sails.emissiveIntensity = ship.glow * lit;
   ship.hull.emissiveIntensity = 0.35 * lit;
   ship.halo.opacity = 0.9 * lit;
   ship.pool.opacity = 0.6 * lit;

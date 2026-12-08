@@ -57,6 +57,7 @@ import {
   paintPirate,
   paintShip,
   seeded,
+  shipDesign,
 } from './models.ts';
 import type { Scenery } from './scenery.ts';
 import { makeScenery } from './scenery.ts';
@@ -926,7 +927,8 @@ export class CoastEngine {
       } else if (kind === 'pirate') {
         tile = { kind, model: makePirate(this.kit, seed, this.alert) };
       } else {
-        tile = { kind, model: makeShip(this.kit, seed) };
+        const order = board.ships.indexOf(cell) + Math.max(0, board.lighthouse.cell);
+        tile = { kind, model: makeShip(this.kit, seed, shipDesign(order)) };
       }
       const root = tile.model.root;
       this.place(root, cell);
@@ -1181,7 +1183,7 @@ export class CoastEngine {
       const breathe = 1 + 0.08 * Math.sin(seconds * 2.1);
       const glow = breathe + flare * 2.2;
       lighthouse.lampMaterial.color.copy(LIGHT.lampHot).multiplyScalar(glow);
-      lighthouse.halo.opacity = 0.45 + 0.08 * Math.sin(seconds * 2.1) + flare * 0.5;
+      lighthouse.halo.opacity = 0.32 + 0.06 * Math.sin(seconds * 2.1) + flare * 0.4;
       lighthouse.haloSprite.scale.setScalar(1.25 + flare * 1.6);
       const lampAt = lighthouse.root.position;
       this.lamp.position.set(lampAt.x, 0.95, lampAt.z);
@@ -1223,7 +1225,7 @@ export class CoastEngine {
         crystal.gem.position.y = BEAM_Y + 0.08 + Math.sin(seconds * 1.7 + crystal.phase) * 0.03 * motion;
         crystal.glow = approach(crystal.glow, this.crystalsHit.has(cell) ? 1 : 0, 7, dt);
         crystal.material.emissive.copy(CRYSTAL_DIM).lerp(CRYSTAL_LIT, crystal.glow);
-        crystal.halo.opacity = 0.2 + crystal.glow * 0.25;
+        crystal.halo.opacity = 0.15 + crystal.glow * 0.18;
       } else if (tile.kind === 'rock') {
         const rock = tile.model;
         const swell = 0.5 + 0.5 * Math.sin(seconds * 1.3 + rock.phase);
@@ -1248,7 +1250,7 @@ export class CoastEngine {
       rig.rotation.z = Math.sin(bob * 0.7) * 0.03 * motion;
       placed.flash = Math.max(0, placed.flash - dt * 2.4);
       const hit = this.mirrorsHit.has(cell);
-      glint.opacity = approach(glint.opacity, hit ? 0.5 + placed.flash * 0.9 : 0, 10, dt);
+      glint.opacity = approach(glint.opacity, hit ? 0.3 + placed.flash * 0.6 : 0, 10, dt);
       glintSprite.scale.setScalar(0.8 + placed.flash * 0.6);
     }
 

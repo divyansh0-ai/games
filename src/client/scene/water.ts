@@ -230,7 +230,7 @@ void main() {
     float lit = max(max(arms.r * arm(local, vec2(0.0, -1.0)), arms.g * arm(local, vec2(1.0, 0.0))),
       max(arms.b * arm(local, vec2(0.0, 1.0)), arms.a * arm(local, vec2(-1.0, 0.0))));
     lit *= 0.8 + 0.35 * noise(p * 7.0 + vec2(t * 2.2, t * 1.7));
-    col += uWarm * lit * 0.55;
+    col += uWarm * lit * 0.4;
   }
 
   // Gold after a solve: a wave out from the lighthouse, then a soft sheen.

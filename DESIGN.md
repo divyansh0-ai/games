@@ -162,7 +162,10 @@ Rebuilt in 3D on 3 December, with the same rules.
   layout comes from the coast's tiles, so a coast always looks the same.
 - **Models.** Low-poly and made in code: lighthouse with red bands and a
   glowing lamp, rocks with foam, floating crystals that brighten when hit,
-  ships that bob and light their lanterns and sails, pirate ships coming
+  ships of three designs that bob and light up when the beam reaches them (a
+  sloop, an old three-masted galleon with square sails and a high stern, and
+  a modern ocean liner with red funnels and rows of windows that glow; a
+  coast's ships take turns through the designs), pirate ships coming
   bow-on with black square sails, a skull and crossbones and a red lantern,
   and mirrors as upright panels on buoys that pop in, spin when flipped and
   sink when removed.
@@ -174,7 +177,8 @@ Rebuilt in 3D on 3 December, with the same rules.
   cannon shot, smoke, a red ring on the water and a red "!" badge, and its
   lantern blazes. All ships lit gets rings, sparkles, a lamp flare, a small
   camera swing and a chime, and the card says the pirates never saw a thing.
-  Bloom makes the light glow.
+  Bloom makes the light glow, kept gentle (8 December) so the beam is bright
+  but easy on the eyes over a long session.
 - **Sound.** All Web Audio, no files: a glassy click to place, a swish to
   flip, a plop to remove, a horn per ship on a pentatonic scale (several
   ships lit at once make a chord), a cannon and a low two-note warning when
