@@ -26,13 +26,19 @@ night, and players can build coasts of their own.
 6. Use as few mirrors as you can. Matching **par** (the fewest possible) counts
    as a perfect solve.
 
-The coast is drawn in 3D: a night sea, a lighthouse whose beam travels out
-tile by tile, ships whose lanterns and sails light up as the beam reaches
-them, pirate ships with a smouldering red lantern that fire a cannon when
-the light finds them, and a burst of gold when every ship is lit. Each ship
-sounds its horn,
-the coast chimes when it is solved, and taps click (the speaker button in the
-corner mutes it all). Keyboard and screen reader players move between tiles
+The coast is drawn in 3D: a sea with islands, wooded hills and mountains
+around the board, a lighthouse whose beam travels out tile by tile, ships
+whose lanterns and sails light up as the beam reaches them, pirate ships
+with a smouldering red lantern that fire a cannon when the light finds them,
+and a burst of gold when every ship is lit. Each ship sounds its horn, the
+coast chimes when it is solved, and taps click (the speaker button in the
+corner mutes it all).
+
+Every coast has its own sky: a **sunrise** with gulls and a golden path on
+the water, a pink-and-orange **sunset**, a **moonlit night**, a
+**thunderstorm** with rain, lightning and thunder, or a **starry night** with
+the Milky Way and shooting stars reflected in a calm sea. The starter coasts
+have two of each; a player's coast gets one picked from its id. Keyboard and screen reader players move between tiles
 with the arrow keys and press Enter to place a mirror.
 
 After you solve tonight's coast you see how you did against par, how many

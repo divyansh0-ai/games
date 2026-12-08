@@ -122,10 +122,30 @@ Rebuilt in 3D on 3 December, with the same rules.
   and below, on a wide screen to the sides, and the edges fade into the
   page's colour. Moonlight from behind, a softer light from the player's side
   and a warm light at the lamp.
-- **Sea.** One shader: small waves, a faint tile grid, the moon's path past
-  the far edge with a few twinkling glints, the beam's light on the water,
-  the hover and first-tap highlights, and on a solve a gold wave out from the
-  lighthouse after which the grid lines stay gold.
+- **Sea.** One shader: small waves, a faint tile grid, the sky's reflection,
+  the sun's or moon's path past the far edge with a few twinkling glints,
+  the beam's light on the water, the hover and first-tap highlights, and on a
+  solve a gold wave out from the lighthouse after which the grid lines stay
+  gold. Far from the board it fades into the sky's haze.
+- **Skies** (added 8 December). Each coast has one: night, dawn, sunset,
+  storm or galaxy (`sky` in `src/shared/coasts.ts`, two of each; a coast
+  without one gets one from its id, `skyFor` in `src/shared/sky.ts`). The
+  sky is plain data in `src/client/scene/skies.ts`: colours of the page, sea,
+  tiles, haze and reflected sky, the sun's or moon's path, wave height and
+  speed, the lights, exposure and bloom, and its weather. Dawn has a golden
+  path and gulls; sunset an orange path and birds; the storm rough water,
+  rain (streaks over the coast and rings on the water, and its sound) and
+  lightning every 5 to 12 seconds: a bolt beyond the board, a flash and a
+  flicker, and thunder a moment later. The galaxy night has a glassy sea
+  reflecting stars, the Milky Way and now and then a shooting star. The feed
+  splash takes the sky's colours and names it ("Thunderstorm · par 4").
+- **Scenery.** Islands made in code around the board, never on it: wooded
+  islands at the far corners with open sea and a sea stack between them,
+  low hills further back fading into the haze, hills at the sides for wide
+  screens and low islets at the near corners, so nothing tall stands between
+  the camera and the board. Each has a sandy shore, foam that follows it,
+  pale shallows and pines (instanced), snow on high peaks on cold skies. The
+  layout comes from the coast's tiles, so a coast always looks the same.
 - **Models.** Low-poly and made in code: lighthouse with red bands and a
   glowing lamp, rocks with foam, floating crystals that brighten when hit,
   ships that bob and light their lanterns and sails, pirate ships coming
@@ -149,7 +169,8 @@ Rebuilt in 3D on 3 December, with the same rules.
 - **Feel.** A short vibration per tap where supported.
 - **Fallbacks.** No WebGL 2, or a lost GPU context, switches to the flat SVG
   board. Slow devices drop resolution, then bloom. Reduced motion calms the
-  bobbing and the camera swing.
+  bobbing and the camera swing, thins the rain, and turns off lightning
+  (which flashes) and shooting stars.
 - **Access.** A hidden grid of buttons mirrors the tiles with the same labels
   as the flat board ("Water 3,4, mirror /"); arrow keys move between them and
   the focused tile lights up in 3D.
