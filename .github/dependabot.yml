@@ -9,7 +9,8 @@ updates:
       timezone: "America/New_York"
     open-pull-requests-limit: 10 # Optional: prevents PR spam by limiting active updates
     ignore:
-      - dependency-name: "@types/node"
+      # Major versions need testing on Reddit first; take them by hand.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     cooldown:
       exclude:
