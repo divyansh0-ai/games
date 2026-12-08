@@ -34,11 +34,16 @@ and a burst of gold when every ship is lit. Each ship sounds its horn, the
 coast chimes when it is solved, and taps click (the speaker button in the
 corner mutes it all).
 
-Every coast has its own sky: a **sunrise** with gulls and a golden path on
-the water, a pink-and-orange **sunset**, a **moonlit night**, a
-**thunderstorm** with rain, lightning and thunder, or a **starry night** with
-the Milky Way and shooting stars reflected in a calm sea. The starter coasts
-have two of each; a player's coast gets one picked from its id. Keyboard and screen reader players move between tiles
+The sky follows your own clock, like the real world: a starry night with the
+Milky Way and shooting stars after midnight, a **sunrise** with gulls and a
+golden path on the water, bright **day** over a turquoise sea, a
+pink-and-orange **evening**, then a **moonlit night**. The light changes
+gradually as time passes, even while you play, and the header says which
+part of the day it is. Stormy coasts are the exception: they keep their
+**thunderstorm**, with rain, lightning and thunder, at any hour. The board is
+the same sea as everything around it, with only a faint grid, so it feels
+part of the scene. To see another hour, set localStorage `lightkeeper.hour`
+(for example `19.5`) and reload. Keyboard and screen reader players move between tiles
 with the arrow keys and press Enter to place a mirror.
 
 After you solve tonight's coast you see how you did against par, how many

@@ -139,6 +139,20 @@ Rebuilt in 3D on 3 December, with the same rules.
   flicker, and thunder a moment later. The galaxy night has a glassy sea
   reflecting stars, the Milky Way and now and then a shooting star. The feed
   splash takes the sky's colours and names it ("Thunderstorm · par 4").
+- **The real day** (8 December). Except on stormy coasts, the sky follows
+  the player's local clock (`liveStyle` in `src/shared/skies.ts`): galaxy
+  night after midnight, night at 5, dawn at 6:12, full day from 8:30 to
+  16:18, sunset at 18:24, night at 20:00, galaxy again from 22:30. Between
+  these the styles blend (colours, light, haze, waves), eased so each part of
+  the day lingers; the engine repaints every two seconds and swaps the
+  weather (birds by day, shooting stars at night) when it changes. The page
+  colour, the header ("Practice 4/10 · Evening") and the feed splash follow
+  too. A coast's own `sky` now only matters for storms. localStorage
+  `lightkeeper.hour` fixes the hour for testing.
+- **Board in the sea.** The board is drawn as the same water as the open
+  sea, a little lighter in each tile's middle, with soft edges and thin grid
+  lines (slightly darker than the water with a faint light edge, so they
+  read in daylight and at night).
 - **Scenery.** Islands made in code around the board, never on it: wooded
   islands at the far corners with open sea and a sea stack between them,
   low hills further back fading into the haze, hills at the sides for wide
