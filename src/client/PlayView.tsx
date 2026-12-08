@@ -8,6 +8,7 @@ import { guideCell, markGuided, needsGuide } from './guide.ts';
 import {
   buzz,
   isMuted,
+  playCannon,
   playChime,
   playClick,
   playHorn,
@@ -197,17 +198,27 @@ export const PlayView = (props: Props) => {
             playChime();
             buzz([12, 50, 22]);
           }}
+          onPirateSpotted={() => {
+            playCannon();
+            buzz([40, 60, 40]);
+          }}
         />
       </main>
 
       <footer className={`${WIDTH} flex flex-col gap-2`}>
-        <p className="text-sm text-[#9fb3cc] text-center min-h-[1.25rem]">
-          {showHeat
-            ? 'Brighter tiles held more players’ mirrors.'
-            : guide !== null
-              ? 'Tap the glowing tile to place a mirror.'
-              : (coast.hint ?? '')}
-        </p>
+        {trace.spotted.size > 0 ? (
+          <p className="text-sm text-[#ff8a7a] text-center min-h-[1.25rem]" role="status">
+            Arr! Pirates see your light. Steer it away.
+          </p>
+        ) : (
+          <p className="text-sm text-[#9fb3cc] text-center min-h-[1.25rem]">
+            {showHeat
+              ? 'Brighter tiles held more players’ mirrors.'
+              : guide !== null
+                ? 'Tap the glowing tile to place a mirror.'
+                : (coast.hint ?? '')}
+          </p>
+        )}
         <div className="flex justify-center gap-2">
           {canShowHeat && !cardOpen && (
             <button className={PILL} onClick={() => setShowHeat((on) => !on)} aria-pressed={showHeat}>
@@ -247,6 +258,11 @@ export const PlayView = (props: Props) => {
               </span>
             </p>
             <p className="mt-1 text-sm text-[#b7c6d9]">{verdict(mirrors.size, coast.par)}</p>
+            {board.pirates.length > 0 && (
+              <p className="mt-1 text-xs text-[#7f93ad]">
+                {board.pirates.length === 1 ? 'The pirates never saw a thing.' : 'Not one pirate ship saw a thing.'}
+              </p>
+            )}
             {summary}
             <div className="mt-4 flex flex-col gap-2">
               {cardActions}

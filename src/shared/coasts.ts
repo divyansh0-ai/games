@@ -1,7 +1,9 @@
 import type { CoastData } from './coast.ts';
 
-// Starter coasts. The first three teach one idea each; the tests check every
-// par against the solver, so a typo here fails `npm run test:unit`.
+// Starter coasts. The first three teach one idea each, and Black Flag Bay
+// brings in pirate ships; the tests check every par against the solver, so a
+// typo here fails `npm run test:unit`. Practice mode plays them in this order,
+// and the daily rotation (coastForDay) cycles through them.
 export const COASTS: readonly CoastData[] = [
   {
     id: 'first-light',
@@ -77,6 +79,21 @@ export const COASTS: readonly CoastData[] = [
     ],
   },
   {
+    id: 'black-flag-bay',
+    name: 'Black Flag Bay',
+    par: 2,
+    hint: 'Pirates lurk here. Steer the light around their ships.',
+    map: [
+      'o.....p',
+      '.......',
+      '...p...',
+      '.......',
+      '.......',
+      '.......',
+      '...^...',
+    ],
+  },
+  {
     id: 'twin-crystals',
     name: 'Twin Crystals',
     par: 4,
@@ -87,6 +104,48 @@ export const COASTS: readonly CoastData[] = [
       '#.....#',
       '...o...',
       '.#...#.',
+      '...^...',
+    ],
+  },
+  {
+    id: 'cutlass-cove',
+    name: 'Cutlass Cove',
+    par: 3,
+    map: [
+      'o..p...',
+      '.......',
+      '...*..p',
+      '..#.#..',
+      '......o',
+      '.p.....',
+      '...^...',
+    ],
+  },
+  {
+    id: 'smugglers-run',
+    name: 'Smugglers’ Run',
+    par: 4,
+    map: [
+      'o.....o',
+      '.......',
+      'p..*..p',
+      '.......',
+      '.......',
+      '.......',
+      '...^...',
+    ],
+  },
+  {
+    id: 'cannon-point',
+    name: 'Cannon Point',
+    par: 5,
+    map: [
+      'o...p..',
+      '...#...',
+      'p..*...',
+      '.......',
+      '...#..o',
+      '.......',
       '...^...',
     ],
   },

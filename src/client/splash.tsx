@@ -22,6 +22,9 @@ const COLORS = {
   rock: '#5d6878',
   crystal: '#8fe9ff',
   ship: '#e8eef7',
+  pirateSail: '#1e2027',
+  pirateHem: '#8a93a6',
+  pirateHull: '#6a3a2c',
 };
 
 // The coast in miniature: where the lighthouse, rocks, crystals and ships
@@ -47,6 +50,22 @@ const CoastMap = ({ board }: { board: Board }) => {
             )}
             {kind === 'crystal' && (
               <polygon points="0,-0.34 0.22,0 0,0.34 -0.22,0" fill={COLORS.crystal} />
+            )}
+            {kind === 'pirate' && (
+              <>
+                <rect
+                  x={-0.22}
+                  y={-0.34}
+                  width={0.44}
+                  height={0.38}
+                  rx={0.04}
+                  fill={COLORS.pirateSail}
+                  stroke={COLORS.pirateHem}
+                  strokeWidth={0.05}
+                />
+                <circle cx={0} cy={-0.17} r={0.08} fill={COLORS.ship} />
+                <path d="M-0.32 0.12 H0.34 L0.24 0.3 H-0.22 Z" fill={COLORS.pirateHull} />
+              </>
             )}
             {kind === 'ship' && (
               <>

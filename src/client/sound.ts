@@ -37,6 +37,9 @@ const onVisibility = () => {
 const audio = (): AudioContext | null => {
   if (muted || typeof AudioContext === 'undefined') return null;
   if (!context) {
+    // Wait for the first tap: a context made earlier starts silenced, and
+    // browsers warn about it.
+    if ('userActivation' in navigator && !navigator.userActivation.hasBeenActive) return null;
     try {
       context = new AudioContext();
     } catch {
@@ -274,9 +277,50 @@ export const playChime = () => {
   hiss(ctx, master, t + 0.2, 0.9, 0.025, 7000, 0.7);
 };
 
+// A low brass note, for the pirates' warning.
+const brass = (ctx: AudioContext, out: AudioNode, note: number, start: number, length: number, peak: number) => {
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 2;
+  filter.frequency.setValueAtTime(280, start);
+  filter.frequency.linearRampToValueAtTime(950, start + 0.07);
+  filter.frequency.linearRampToValueAtTime(420, start + length);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(peak, start + 0.05);
+  gain.gain.setValueAtTime(peak, start + length * 0.55);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  filter.connect(gain).connect(out);
+  for (const detune of [-8, 7]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = note;
+    osc.detune.value = detune;
+    osc.connect(filter);
+    osc.start(start);
+    osc.stop(start + length + 0.05);
+  }
+};
+
+// A pirate ship sees the light: a cannon shot, then a low "uh-oh" of two
+// notes, the second a semitone down.
+export const playCannon = () => {
+  const ctx = audio();
+  if (!ctx || !master) return;
+  const t = ctx.currentTime + 0.01;
+  tone(ctx, master, { type: 'sine', from: 150, to: 36, start: t, attack: 0.004, decay: 0.6, peak: 0.6 });
+  tone(ctx, master, { type: 'triangle', from: 95, to: 42, start: t, attack: 0.003, decay: 0.32, peak: 0.25 });
+  hiss(ctx, master, t, 0.75, 0.45, 240, 0.6);
+  hiss(ctx, master, t, 0.07, 0.22, 2300, 0.8);
+  brass(ctx, master, 146.83, t + 0.32, 0.3, 0.13);
+  brass(ctx, master, 138.59, t + 0.62, 0.55, 0.13);
+};
+
 // A short buzz on phones that support it.
 export const buzz = (pattern: number | number[]) => {
   try {
+    // Browsers refuse (and complain) until the player has touched the page.
+    if ('userActivation' in navigator && !navigator.userActivation.hasBeenActive) return;
     if (typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
   } catch {
     // Some browsers refuse without a recent tap; that's fine.

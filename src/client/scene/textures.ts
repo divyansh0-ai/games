@@ -1,4 +1,4 @@
-import { CanvasTexture } from 'three';
+import { CanvasTexture, SRGBColorSpace } from 'three';
 
 // Small textures drawn on a 2D canvas, so the scene needs no image files.
 
@@ -95,4 +95,92 @@ export const arrowTexture = (): CanvasTexture => {
     ctx.fill();
   }
   return new CanvasTexture(canvas);
+};
+
+// A pirate's black sail: a white skull over crossed bones, on cloth with a
+// paler hem so the sail stands out against the night sea.
+export const skullTexture = (): CanvasTexture => {
+  const size = 128;
+  const { canvas, ctx } = canvasOf(size);
+  if (ctx) {
+    ctx.fillStyle = '#5a6070';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#1e2027';
+    ctx.fillRect(6, 6, size - 12, size - 12);
+
+    const bone = '#ece6d8';
+    ctx.strokeStyle = bone;
+    ctx.fillStyle = bone;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 9;
+    const bones: Array<[number, number, number, number]> = [
+      [30, 74, 98, 112],
+      [98, 74, 30, 112],
+    ];
+    for (const [x1, y1, x2, y2] of bones) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      for (const [x, y] of [
+        [x1, y1],
+        [x2, y2],
+      ]) {
+        ctx.beginPath();
+        ctx.arc((x ?? 0) - 4, (y ?? 0) - 2, 6, 0, Math.PI * 2);
+        ctx.arc((x ?? 0) + 4, (y ?? 0) + 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // The skull: a round crown, a jaw, dark eyes and nose.
+    ctx.beginPath();
+    ctx.arc(64, 50, 27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(49, 60, 30, 24);
+    ctx.fillStyle = '#1e2027';
+    for (const x of [53, 75]) {
+      ctx.beginPath();
+      ctx.arc(x, 51, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(64, 59);
+    ctx.lineTo(59, 68);
+    ctx.lineTo(69, 68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(56, 76, 3, 8);
+    ctx.fillRect(63, 76, 3, 8);
+    ctx.fillRect(70, 76, 3, 8);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+};
+
+// A red warning badge with "!", shown over a pirate ship that sees the light.
+export const alertTexture = (): CanvasTexture => {
+  const size = 128;
+  const { canvas, ctx } = canvasOf(size);
+  if (ctx) {
+    ctx.shadowColor = 'rgba(255,70,50,0.95)';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#ff4836';
+    ctx.beginPath();
+    ctx.arc(64, 64, 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(58, 36, 12, 36);
+    ctx.beginPath();
+    ctx.arc(64, 86, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 };

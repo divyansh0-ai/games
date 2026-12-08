@@ -35,6 +35,9 @@ export const BEAM_GLOW = new Color(1.0, 0.62, 0.24);
 const LAMP_HOT = new Color(6.0, 4.6, 2.2);
 const LANTERN_LIT = new Color(5.0, 3.4, 1.3);
 const LANTERN_DARK = new Color('#4a3d2a');
+// A pirate's lantern smoulders red in the dark and blazes when spotted.
+const PIRATE_LANTERN_DARK = new Color(0.9, 0.12, 0.06);
+const PIRATE_LANTERN_LIT = new Color(6.0, 0.9, 0.45);
 const GOLD = new Color(2.4, 1.7, 0.6);
 
 // Decorations (glows, shadows) must not catch taps.
@@ -99,7 +102,7 @@ const flat = (geometry: BufferGeometry) => {
 };
 
 // Shared geometry and textures, made once per scene.
-export const createKit = (radial: Texture, env: Texture) => {
+export const createKit = (radial: Texture, env: Texture, emblem: Texture) => {
   const geo = {
     plinth: new CylinderGeometry(0.38, 0.44, 0.14, 9),
     tower: new CylinderGeometry(0.17, 0.25, 0.62, 10),
@@ -127,6 +130,10 @@ export const createKit = (radial: Texture, env: Texture) => {
       [0.22, 0.12],
     ]),
     lantern: new SphereGeometry(0.034, 8, 6),
+    squareSail: new PlaneGeometry(0.31, 0.27),
+    topSail: new PlaneGeometry(0.22, 0.12),
+    flag: new PlaneGeometry(0.13, 0.09),
+    yard: new CylinderGeometry(0.009, 0.009, 0.36, 4),
     pontoon: new BoxGeometry(0.72, 0.05, 0.12),
     buoy: new SphereGeometry(0.075, 10, 6),
     frame: new BoxGeometry(0.76, 0.3, 0.04),
@@ -143,6 +150,9 @@ export const createKit = (radial: Texture, env: Texture) => {
     rock: new MeshStandardMaterial({ color: '#5d6878', roughness: 0.92, flatShading: true }),
     hull: new MeshStandardMaterial({ color: '#7a5638', roughness: 0.8, flatShading: true, side: DoubleSide }),
     cabin: new MeshStandardMaterial({ color: '#b48a5c', roughness: 0.8, flatShading: true }),
+    pirateHull: new MeshStandardMaterial({ color: '#3d2b22', roughness: 0.85, flatShading: true, side: DoubleSide }),
+    blackSail: new MeshStandardMaterial({ color: '#ffffff', map: emblem, roughness: 0.95, side: DoubleSide }),
+    darkSail: new MeshStandardMaterial({ color: '#2a2d36', roughness: 0.95, side: DoubleSide, flatShading: true }),
     mast: new MeshStandardMaterial({ color: '#4a3726', roughness: 0.8 }),
     pontoon: new MeshStandardMaterial({ color: '#2c3646', roughness: 0.6, metalness: 0.3, flatShading: true }),
     buoy: new MeshStandardMaterial({ color: '#d8503f', roughness: 0.45, flatShading: true }),
@@ -444,6 +454,119 @@ export const paintShip = (ship: Ship, lit: number) => {
   ship.hull.emissiveIntensity = 0.35 * lit;
   ship.halo.opacity = 0.9 * lit;
   ship.pool.opacity = 0.6 * lit;
+};
+
+export type Pirate = {
+  root: Group;
+  // Bobs and rolls inside root.
+  boat: Group;
+  flag: Mesh;
+  lantern: MeshBasicMaterial;
+  halo: SpriteMaterial;
+  pool: MeshBasicMaterial;
+  // The "!" badge over the ship while it sees the light.
+  alert: Sprite;
+  alertMaterial: SpriteMaterial;
+  phase: number;
+  // 0 in the dark to 1 spotted, eased each frame.
+  alarm: number;
+  // The jolt of a cannon shot, fading from 1 to 0.
+  kick: number;
+  dispose: () => void;
+};
+
+// A pirate ship: dark hull, black square sails with a skull, a flag at the
+// masthead and a red lantern at the bow. It comes bow-on towards the player,
+// so the sails face the camera.
+export const makePirate = (kit: Kit, seed: number, alertMap: Texture): Pirate => {
+  const random = seeded(seed);
+  const { geo, mat } = kit;
+  const root = new Group();
+  root.add(shadow(kit, 0.95));
+  const light = pool(kit, new Color(1.0, 0.16, 0.1), 1.9);
+  root.add(light.mesh);
+
+  const boat = new Group();
+  boat.rotation.y = -Math.PI / 2 + (random() - 0.5) * 0.8;
+  boat.scale.setScalar(1.45);
+  root.add(boat);
+
+  boat.add(mesh(geo.hull, mat.pirateHull, 0.04));
+  const mast = mesh(geo.mast, mat.mast, 0.4);
+  boat.add(mast);
+  // The sails and flag hang across the hull.
+  const across = (object: Mesh, y: number) => {
+    object.rotation.y = Math.PI / 2;
+    object.position.set(0.015, y, 0);
+    boat.add(object);
+    return object;
+  };
+  across(mesh(geo.squareSail, mat.blackSail), 0.33);
+  across(mesh(geo.topSail, mat.darkSail), 0.55);
+  for (const y of [0.465, 0.61]) {
+    const yard = mesh(geo.yard, mat.mast, y);
+    yard.rotation.x = Math.PI / 2;
+    yard.position.x = 0.02;
+    boat.add(yard);
+  }
+  const flag = across(mesh(geo.flag, mat.blackSail), 0.63);
+  flag.position.z = -0.07;
+
+  const lantern = new MeshBasicMaterial({ color: PIRATE_LANTERN_DARK.clone() });
+  const lamp = mesh(geo.lantern, lantern, 0.17);
+  lamp.position.x = 0.21;
+  boat.add(lamp);
+  const { sprite, material: halo } = glowSprite(kit, new Color(1.0, 0.2, 0.12), 0.8, 0.15);
+  sprite.position.set(0.21, 0.17, 0);
+  boat.add(sprite);
+
+  const alertMaterial = new SpriteMaterial({
+    map: alertMap,
+    transparent: true,
+    opacity: 0,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const alert = new Sprite(alertMaterial);
+  alert.position.y = 1.18;
+  alert.scale.setScalar(0.5);
+  alert.renderOrder = 11;
+  alert.visible = false;
+  noRaycast(alert);
+  root.add(alert);
+
+  return {
+    root,
+    boat,
+    flag,
+    lantern,
+    halo,
+    pool: light.material,
+    alert,
+    alertMaterial,
+    phase: random() * Math.PI * 2,
+    alarm: 0,
+    kick: 0,
+    dispose: () => {
+      lantern.dispose();
+      halo.dispose();
+      light.material.dispose();
+      alertMaterial.dispose();
+    },
+  };
+};
+
+// Sets a pirate ship's lantern, glow and warning badge for how alarmed it is
+// (0 in the dark, 1 spotted).
+export const paintPirate = (pirate: Pirate, alarm: number, seconds: number) => {
+  const flicker = 0.82 + 0.18 * Math.sin(seconds * 17 + pirate.phase) * Math.sin(seconds * 7.3);
+  pirate.lantern.color.copy(PIRATE_LANTERN_DARK).lerp(PIRATE_LANTERN_LIT, alarm).multiplyScalar(flicker);
+  pirate.halo.opacity = (0.16 + 0.8 * alarm) * flicker;
+  pirate.pool.opacity = 0.55 * alarm;
+  pirate.alertMaterial.opacity = alarm;
+  pirate.alert.visible = alarm > 0.02;
+  pirate.alert.position.y = 1.18 + Math.sin(seconds * 6) * 0.04;
+  pirate.alert.scale.setScalar(0.5 * (0.7 + 0.3 * alarm) * (1 + 0.07 * Math.sin(seconds * 9)));
 };
 
 export type MirrorRig = {

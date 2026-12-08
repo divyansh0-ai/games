@@ -22,6 +22,8 @@ type Props = {
   onShipLit?: (cell: number) => void;
   // The beam has reached every ship.
   onAllLit?: () => void;
+  // The beam has just reached a pirate ship.
+  onPirateSpotted?: (cell: number) => void;
 };
 
 // A press that moves further than this is a drag (such as a scroll), not a tap.
@@ -49,7 +51,11 @@ export const CoastScene = (props: Props) => {
   const press = useRef<Press | null>(null);
   const focused = useRef<number | null>(null);
   const latest = useRef(props);
-  const announced = useRef<{ lit: ReadonlySet<number>; solved: boolean } | null>(null);
+  const announced = useRef<{
+    lit: ReadonlySet<number>;
+    spotted: ReadonlySet<number>;
+    solved: boolean;
+  } | null>(null);
   const [mode, setMode] = useState<'3d' | 'flat'>(() => (webglAvailable() ? '3d' : 'flat'));
   const [pointing, setPointing] = useState(false);
 
@@ -66,6 +72,7 @@ export const CoastScene = (props: Props) => {
       engine = new CoastEngine(host, {
         onShipLit: (cell) => latest.current.onShipLit?.(cell),
         onAllLit: () => latest.current.onAllLit?.(),
+        onPirateSpotted: (cell) => latest.current.onPirateSpotted?.(cell),
         onLost: () => setMode('flat'),
       });
     } catch (error) {
@@ -84,17 +91,21 @@ export const CoastScene = (props: Props) => {
     engineRef.current?.update({ board, trace, mirrors, heat, editing, guide });
   }, [board, trace, mirrors, heat, editing, guide, mode]);
 
-  // The flat board has no beam to follow, so it reports lit ships at once.
+  // The flat board has no beam to follow, so it reports lit ships (and
+  // spotted pirates) at once.
   useEffect(() => {
     if (mode !== 'flat') {
       announced.current = null;
       return;
     }
     const before = announced.current;
-    announced.current = { lit: trace.litShips, solved: trace.solved };
+    announced.current = { lit: trace.litShips, spotted: trace.spotted, solved: trace.solved };
     if (!before || editing) return;
     for (const cell of trace.litShips) {
       if (!before.lit.has(cell)) latest.current.onShipLit?.(cell);
+    }
+    for (const cell of trace.spotted) {
+      if (!before.spotted.has(cell)) latest.current.onPirateSpotted?.(cell);
     }
     if (trace.solved && !before.solved) latest.current.onAllLit?.();
   }, [trace, mode, editing]);
@@ -209,6 +220,7 @@ export const CoastScene = (props: Props) => {
                   <span>
                     {tileLabel(board, cell, mirrors)}
                     {board.tiles[cell] === 'ship' && trace.litShips.has(cell) ? ', lit' : ''}
+                    {trace.spotted.has(cell) ? ', in the light' : ''}
                   </span>
                 )}
               </div>

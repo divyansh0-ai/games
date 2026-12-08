@@ -50,6 +50,19 @@ describe('checkDraft', () => {
     assert.match(String(problemOf('A', walled)), /No way/);
   });
 
+  it('accepts pirates, and says when they make a coast impossible', () => {
+    const map = emptyDraft();
+    map[0] = '>...p..';
+    map[6] = '......o';
+    const check = checkDraft('Pirate Run', map);
+    assert.equal(check.ok, true);
+    if (check.ok) assert.equal(check.coast.par, 2);
+
+    const blocked = emptyDraft();
+    blocked[0] = '>p....o';
+    assert.match(String(problemOf('A', blocked)), /keep the pirates dark/);
+  });
+
   it('rejects malformed boards, too many ships and missing names', () => {
     assert.match(String(problemOf('A', ['>o'])), /7 rows/);
     assert.match(String(problemOf('A', [...emptyDraft().slice(1), '>.x...o'])), /7 rows/);

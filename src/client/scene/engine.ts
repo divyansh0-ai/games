@@ -38,7 +38,7 @@ import { STEP, cellXY } from '../../shared/coast.ts';
 import type { Trace } from '../../shared/beam.ts';
 import { BeamLayer, buildSegments, lampPoint, tileCentre } from './beam.ts';
 import { Ripples, Sparkles } from './effects.ts';
-import type { Crystal, Kit, Lighthouse, MirrorRig, Pointer, Rock, Ship } from './models.ts';
+import type { Crystal, Kit, Lighthouse, MirrorRig, Pirate, Pointer, Rock, Ship } from './models.ts';
 import {
   BEAM_Y,
   CRYSTAL_DIM,
@@ -48,12 +48,21 @@ import {
   makeCrystal,
   makeLighthouse,
   makeMirror,
+  makePirate,
   makePointer,
   makeRock,
   makeShip,
+  paintPirate,
   paintShip,
 } from './models.ts';
-import { arrowTexture, numberTexture, radialTexture, starTexture } from './textures.ts';
+import {
+  alertTexture,
+  arrowTexture,
+  numberTexture,
+  radialTexture,
+  skullTexture,
+  starTexture,
+} from './textures.ts';
 import type { Water } from './water.ts';
 import { createWater } from './water.ts';
 
@@ -76,6 +85,8 @@ export type SceneEvents = {
   onShipLit: (cell: number) => void;
   // The beam has reached every ship.
   onAllLit: () => void;
+  // The beam has just reached a pirate ship.
+  onPirateSpotted: (cell: number) => void;
   // WebGL stopped working (for example the GPU was reset).
   onLost: () => void;
 };
@@ -94,6 +105,8 @@ const MOON_PATH = new Vector3(0.12, 0.6, -0.79).normalize();
 const WHITE_SPLASH = new Color(0.55, 0.75, 1.0);
 const GOLD_RING = new Color(1.6, 1.1, 0.35);
 const SPARK = new Color(2.6, 1.8, 0.7);
+const ALARM_RING = new Color(1.7, 0.28, 0.16);
+const SMOKE = new Color(0.5, 0.5, 0.56);
 
 const INTRO_MS = 380;
 
@@ -119,7 +132,8 @@ type Tile =
   | { kind: 'lighthouse'; facing: Dir; model: Lighthouse }
   | { kind: 'rock'; model: Rock }
   | { kind: 'crystal'; model: Crystal }
-  | { kind: 'ship'; model: Ship };
+  | { kind: 'ship'; model: Ship }
+  | { kind: 'pirate'; model: Pirate };
 
 type Pop = {
   start: number;
@@ -238,6 +252,8 @@ export class CoastEngine {
   private readonly radial: CanvasTexture;
   private readonly star: CanvasTexture;
   private readonly arrow: CanvasTexture;
+  private readonly skull: CanvasTexture;
+  private readonly alert: CanvasTexture;
   private readonly environment: Texture;
   private readonly beam: BeamLayer;
   private readonly ripples: Ripples;
@@ -268,6 +284,8 @@ export class CoastEngine {
 
   // Ships the player has seen lit (and heard the horn for) that are still lit.
   private readonly litShips = new Set<number>();
+  // Pirate ships the player has seen the light reach that still see it.
+  private readonly spotted = new Set<number>();
   private readonly crystalsHit = new Set<number>();
   private readonly mirrorsHit = new Set<number>();
   // Mirror count of the last celebrated solve, or null if not solved.
@@ -337,8 +355,10 @@ export class CoastEngine {
     this.radial = radialTexture();
     this.star = starTexture();
     this.arrow = arrowTexture();
+    this.skull = skullTexture();
+    this.alert = alertTexture();
     this.environment = nightEnvironment(this.renderer);
-    this.kit = createKit(this.radial, this.environment);
+    this.kit = createKit(this.radial, this.environment, this.skull);
 
     // The moon, behind the coast, rims things in cool light; a softer light
     // from the player's side shows their fronts.
@@ -464,6 +484,8 @@ export class CoastEngine {
     this.radial.dispose();
     this.star.dispose();
     this.arrow.dispose();
+    this.skull.dispose();
+    this.alert.dispose();
     this.environment.dispose();
     for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
@@ -682,6 +704,8 @@ export class CoastEngine {
         tile = { kind, model: makeRock(this.kit, seed) };
       } else if (kind === 'crystal') {
         tile = { kind, model: makeCrystal(this.kit, seed) };
+      } else if (kind === 'pirate') {
+        tile = { kind, model: makePirate(this.kit, seed, this.alert) };
       } else {
         tile = { kind, model: makeShip(this.kit, seed) };
       }
@@ -705,6 +729,7 @@ export class CoastEngine {
     this.pickable.delete(tile.model.root);
     if (tile.kind === 'lighthouse' && this.lighthouse === tile.model) this.lighthouse = null;
     if (tile.kind === 'ship') this.litShips.delete(cell);
+    if (tile.kind === 'pirate') this.spotted.delete(cell);
     const done = () => {
       this.objects.remove(tile.model.root);
       tile.model.dispose();
@@ -755,6 +780,9 @@ export class CoastEngine {
     this.beam.set(segments, now, intro ? INTRO_MS : 0);
     for (const cell of this.litShips) {
       if (!trace.litShips.has(cell)) this.litShips.delete(cell);
+    }
+    for (const cell of this.spotted) {
+      if (!trace.spotted.has(cell)) this.spotted.delete(cell);
     }
     if (!trace.solved) this.celebrated = null;
     this.refreshReach();
@@ -901,6 +929,7 @@ export class CoastEngine {
     const { reached, changed } = this.beam.tick(now);
     for (const segment of reached) {
       if (segment.reach === 'ship') this.shipReached(segment.cell, now);
+      if (segment.reach === 'pirate') this.pirateReached(segment.cell, now);
       if (segment.reach === 'mirror') {
         const placed = this.mirrors.get(segment.cell);
         if (placed) placed.flash = 1;
@@ -955,6 +984,20 @@ export class CoastEngine {
         ship.on = this.litShips.has(cell);
         ship.lit = approach(ship.lit, ship.on ? 1 : 0, ship.on ? 9 : 5, dt);
         paintShip(ship, ship.lit * (1 + flare * 0.6));
+      } else if (tile.kind === 'pirate') {
+        // Pirates lurk with a smouldering lantern, and sound the alarm (and
+        // jolt from a cannon shot) when the light finds them.
+        const pirate = tile.model;
+        const bob = seconds * 1.15 + pirate.phase;
+        pirate.kick = Math.max(0, pirate.kick - dt * 2.2);
+        const jolt = Math.sin(pirate.kick * 14) * pirate.kick * 0.16;
+        pirate.boat.position.y = Math.sin(bob) * 0.022 * motion;
+        pirate.boat.rotation.x = Math.sin(bob * 0.8) * 0.05 * motion + jolt;
+        pirate.boat.rotation.z = Math.cos(bob * 0.9) * 0.045 * motion;
+        pirate.flag.rotation.x = Math.sin(seconds * 4.2 + pirate.phase) * 0.25 * motion;
+        const on = this.spotted.has(cell);
+        pirate.alarm = approach(pirate.alarm, on ? 1 : 0, on ? 12 : 4, dt);
+        paintPirate(pirate, pirate.alarm, seconds);
       } else if (tile.kind === 'crystal') {
         const crystal = tile.model;
         crystal.gem.rotation.y += dt * (0.6 + crystal.glow * 1.4) * motion;
@@ -1033,6 +1076,18 @@ export class CoastEngine {
     this.ripples.spawn(x, z, now, GOLD_RING, 1.0, 1000, 0.9);
     this.sparkles.burst(x, 0.45, z, this.reducedMotion ? 4 : 10, SPARK, 0.3);
     this.events.onShipLit(cell);
+  }
+
+  private pirateReached(cell: number, now: number) {
+    const state = this.state;
+    if (!state || !state.trace.spotted.has(cell) || this.spotted.has(cell)) return;
+    this.spotted.add(cell);
+    const tile = this.tiles.get(cell);
+    if (tile?.kind === 'pirate') tile.model.kick = 1;
+    const { x, z } = tileCentre(this.boardSize, cell);
+    this.ripples.spawn(x, z, now, ALARM_RING, 1.1, 800, 1);
+    this.sparkles.burst(x, 0.35, z, this.reducedMotion ? 4 : 12, SMOKE, 0.35);
+    this.events.onPirateSpotted(cell);
   }
 
   private checkAllLit(now: number) {

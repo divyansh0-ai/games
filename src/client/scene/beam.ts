@@ -12,7 +12,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
-import type { Board, Dir, Mirrors } from '../../shared/coast.ts';
+import type { Board, Dir, Mirrors, TileKind } from '../../shared/coast.ts';
 import { DIRS, STEP, cellXY } from '../../shared/coast.ts';
 import type { Trace } from '../../shared/beam.ts';
 import { BEAM_CORE, BEAM_GLOW, BEAM_Y, LAMP_Y } from './models.ts';
@@ -26,7 +26,7 @@ export const HALF_MS = 18;
 const TAIL_MS = 34;
 
 // What the light reaches at the end of a segment.
-export type Reach = 'none' | 'ship' | 'crystal' | 'mirror' | 'rock';
+export type Reach = 'none' | 'ship' | 'pirate' | 'crystal' | 'mirror' | 'rock';
 
 export type Segment = {
   // Stays the same while the beam keeps the same path, so a changed trace
@@ -45,6 +45,10 @@ export type Segment = {
 };
 
 const OPPOSITE: Readonly<Record<Dir, Dir>> = { N: 'S', S: 'N', E: 'W', W: 'E' };
+
+// Tiles the light reaches as it comes into them; on water it is a mirror, if
+// there is one.
+const REACH: Partial<Record<TileKind, Reach>> = { ship: 'ship', pirate: 'pirate', crystal: 'crystal' };
 
 export const tileCentre = (size: number, cell: number): { x: number; z: number } => {
   const [x, y] = cellXY(size, cell);
@@ -77,24 +81,20 @@ export const buildSegments = (board: Board, trace: Trace, mirrors: Mirrors): Seg
     const centre = new Vector3(cx, BEAM_Y, cz);
     const delay = slot * HALF_MS;
     slot++;
-    // Dimmer where it passes a ship or a crystal, so they show through the
-    // glare.
+    // Dimmer where it passes a ship or a crystal (or ends at a pirate), so
+    // they show through the glare.
     const kind = tiles[half.cell];
-    const brightness = kind === 'ship' ? 0.35 : kind === 'crystal' ? 0.25 : 1;
+    const brightness = kind === 'ship' ? 0.35 : kind === 'crystal' ? 0.25 : kind === 'pirate' ? 0.5 : 1;
 
     if (half.part === 'in') {
-      const reach: Reach =
-        kind === 'ship'
-          ? 'ship'
-          : kind === 'crystal'
-            ? 'crystal'
-            : mirrors.has(half.cell)
-              ? 'mirror'
-              : 'none';
+      const reach: Reach = (kind && REACH[kind]) ?? (mirrors.has(half.cell) ? 'mirror' : 'none');
       segments.push({
-        key,
+        // What the light meets is part of the key: a ship, pirate or mirror
+        // newly put on the path makes the light arrive there again.
+        key: `${key}:${reach}`,
         from: new Vector3(cx - dx * 0.5, BEAM_Y, cz - dz * 0.5),
-        to: centre,
+        // At a pirate ship the light stops at its bow, leaving the ship clear.
+        to: kind === 'pirate' ? new Vector3(cx - dx * 0.24, BEAM_Y, cz - dz * 0.24) : centre,
         brightness,
         delay,
         duration: HALF_MS,

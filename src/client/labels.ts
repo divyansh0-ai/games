@@ -6,6 +6,7 @@ const LABEL: Readonly<Record<TileKind, string>> = {
   rock: 'Rock',
   crystal: 'Crystal',
   ship: 'Ship',
+  pirate: 'Pirate ship',
   lighthouse: 'Lighthouse',
 };
 

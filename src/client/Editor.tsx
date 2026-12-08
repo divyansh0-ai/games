@@ -11,11 +11,12 @@ import { buzz, playClick, unlockAudio } from './sound.ts';
 
 export type Draft = { name: string; map: string[] };
 
-type Tool = 'lighthouse' | 'ship' | 'rock' | 'crystal' | 'erase';
+type Tool = 'lighthouse' | 'ship' | 'pirate' | 'rock' | 'crystal' | 'erase';
 
 const TOOLS: ReadonlyArray<{ tool: Tool; label: string; char: string }> = [
   { tool: 'lighthouse', label: 'Lighthouse', char: '>' },
   { tool: 'ship', label: 'Ship', char: 'o' },
+  { tool: 'pirate', label: 'Pirate', char: 'p' },
   { tool: 'rock', label: 'Rock', char: '#' },
   { tool: 'crystal', label: 'Crystal', char: '*' },
   { tool: 'erase', label: 'Erase', char: '.' },
@@ -29,6 +30,7 @@ const KIND: Readonly<Record<string, TileKind>> = {
   '#': 'rock',
   '*': 'crystal',
   o: 'ship',
+  p: 'pirate',
   '^': 'lighthouse',
   '>': 'lighthouse',
   v: 'lighthouse',
@@ -37,7 +39,13 @@ const KIND: Readonly<Record<string, TileKind>> = {
 
 const FACING: Readonly<Record<string, Dir>> = { '^': 'N', '>': 'E', v: 'S', '<': 'W' };
 
-const NO_TRACE: Trace = { halves: [], litShips: new Set(), waterOrder: [], solved: false };
+const NO_TRACE: Trace = {
+  halves: [],
+  litShips: new Set(),
+  spotted: new Set(),
+  waterOrder: [],
+  solved: false,
+};
 const NO_MIRRORS: Mirrors = new Map();
 
 const charAt = (map: readonly string[], cell: number) =>
@@ -56,9 +64,10 @@ const preview = (map: readonly string[], mirrors: Mirrors): { board: Board; trac
   const chars = map.join('');
   const tiles = [...chars].map((char) => KIND[char] ?? 'water');
   const ships = tiles.flatMap((kind, cell) => (kind === 'ship' ? [cell] : []));
+  const pirates = tiles.flatMap((kind, cell) => (kind === 'pirate' ? [cell] : []));
   const cell = tiles.indexOf('lighthouse');
   const facing = FACING[chars[cell] ?? ''] ?? 'E';
-  const board: Board = { size: EDITOR_SIZE, tiles, lighthouse: { cell, facing }, ships };
+  const board: Board = { size: EDITOR_SIZE, tiles, lighthouse: { cell, facing }, ships, pirates };
   return { board, trace: cell === -1 ? NO_TRACE : traceBeam(board, mirrors) };
 };
 
@@ -165,11 +174,11 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
         <MuteButton />
       </header>
 
-      <div className={`${WIDTH} flex gap-1.5 justify-between`} role="toolbar" aria-label="Tiles">
+      <div className={`${WIDTH} grid grid-cols-3 min-[480px]:grid-cols-6 gap-1.5`} role="toolbar" aria-label="Tiles">
         {TOOLS.map(({ tool: t, label }) => (
           <button
             key={t}
-            className={`flex-1 h-9 rounded-full text-xs cursor-pointer border ${
+            className={`h-9 rounded-full text-xs cursor-pointer border ${
               tool === t
                 ? 'bg-[#ffd66e] text-[#1b1606] border-[#ffd66e] font-semibold'
                 : 'border-[#2a4468] text-[#b7c6d9] hover:bg-white/10'
