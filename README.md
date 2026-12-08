@@ -2,6 +2,8 @@
 
 A daily light-bending puzzle that runs inside a Reddit post.
 
+![Lightkeeper: a solved coast at sunset, the beam bent by mirrors onto a galleon and an ocean liner, with pirate ships waiting in the dark](docs/screenshots/cover.jpg)
+
 You keep a lighthouse on a foggy coast. Ships are stranded in the dark, and you
 place mirrors on the water to bounce your beam onto every one of them, while
 keeping it off the pirate ships lurking nearby. A new coast arrives every
@@ -19,6 +21,19 @@ with Devvit Web.
 - Ten more coasts to play after the daily one, each under its own sky.
 - A level editor: players build coasts, the solver checks them, and each one
   becomes its own post.
+
+**Try it:** [r/LightkeeperGame](https://www.reddit.com/r/LightkeeperGame) ·
+[app page](https://developers.reddit.com/apps/lightkeeper-game)
+
+## Screenshots
+
+| Keep the pirates in the dark | Ships sail home to the lighthouse |
+|---|---|
+| ![A pirate ship caught in the beam: a skull badge over it and the screen's edges glowing red](docs/screenshots/pirates.jpg) | ![The camera following a galleon in to the lighthouse, with an ocean liner and a sloop already moored](docs/screenshots/sail-home.jpg) |
+| **Thunderstorms, rain and lightning** | **A sky that follows your clock** |
+| ![A coast in a thunderstorm, with rain over the sea](docs/screenshots/storm.jpg) | ![A solved coast at sunrise](docs/screenshots/sunrise.jpg) |
+| **Build your own coast** | **Tonight's coast in the feed** |
+| ![The level editor with a pirate coast and its solution shown, par 6](docs/screenshots/editor.jpg) | ![The post's preview in the Reddit feed: the coast's map, par and a Light the coast button](docs/screenshots/feed-post.jpg) |
 
 ## How to play
 
@@ -177,6 +192,7 @@ To preview another time of day while testing, run
 - `tools/mock-server.ts` is the stand-in server for `npm run mock`.
 - If the client can't reach the server it falls back to a practice mode that
   walks through the starter coasts, with bests kept in the browser.
+- `docs/screenshots/` holds the pictures in this README.
 - `src/tests/` holds unit tests. They check every starter coast's par and
   compare the solver against trying every possible mirror layout.
 - `devvit.json` registers the post entry points, menu items and triggers.
