@@ -25,11 +25,16 @@ Avoid: word games (already won many times), anything that copies a past winner
 
 - Grid: 7×7, so it fits a phone.
 - Tiles: water (empty), rock (blocks the beam), crystal (splits the beam into
-  the straight-on and reflected directions), ship (target), lighthouse (source,
-  with a facing direction).
+  the straight-on and reflected directions), ship (target), pirate ship (must
+  stay dark: the beam stops at it), lighthouse (source, with a facing
+  direction). Maps write a pirate as `p`.
 - The player places mirrors on water tiles. Each tap cycles
   empty → `/` → `\` → empty.
-- Win when every ship is lit.
+- Win when every ship is lit and no pirate ship is. The solver needs no
+  change for pirates beyond that final check: a mirror placed before the beam
+  reaches a pirate can still steer it away, so searching along the beam still
+  finds every minimal solution (the unit tests check it against brute force
+  on random coasts with pirates).
 - Score is the number of mirrors used. **Par** is the minimum, worked out by the
   solver. Matching par is a perfect solve.
 
@@ -93,7 +98,16 @@ Reddit.
 ## Onboarding
 
 The first three coasts teach by playing: one mirror, then a rock, then a crystal.
-No wall of instructions. Contextual hints only when the player is stuck.
+Black Flag Bay (practice 6) brings in pirate ships: the straight beam runs into
+one, so the first thing a player learns is to go around it. No wall of
+instructions. Contextual hints only when the player is stuck, and a red line
+("Arr! Pirates see your light. Steer it away.") while a pirate is in the
+light.
+
+Pirate coasts added on 8 December: Black Flag Bay (par 2), Cutlass Cove (par
+3, one solution), Smugglers' Run (par 4) and Cannon Point (par 5). The pirates
+are original: generic black sails and a skull and crossbones, not characters
+from any series.
 
 On the first coast a player ever opens (a flag in localStorage), a gold arrow
 bobs over one tile and the tile throbs: the first tile on the beam's path
@@ -114,17 +128,23 @@ Rebuilt in 3D on 3 December, with the same rules.
   lighthouse after which the grid lines stay gold.
 - **Models.** Low-poly and made in code: lighthouse with red bands and a
   glowing lamp, rocks with foam, floating crystals that brighten when hit,
-  ships that bob and light their lanterns and sails, and mirrors as upright
-  panels on buoys that pop in, spin when flipped and sink when removed.
+  ships that bob and light their lanterns and sails, pirate ships coming
+  bow-on with black square sails, a skull and crossbones and a red lantern,
+  and mirrors as upright panels on buoys that pop in, spin when flipped and
+  sink when removed.
 - **Beam.** Revealed half a tile at a time from the lamp (about 18 ms each),
   so the light visibly travels; changing a mirror only replays the beam from
   that point on. It dims where it passes a ship or crystal so they show
   through. A ship lit for the first time gets a gold ripple, sparkles and its
-  horn; all ships lit gets rings, sparkles, a lamp flare, a small camera swing
-  and a chime. Bloom makes the light glow.
+  horn. At a pirate ship the beam stops at the bow; the ship jolts with a
+  cannon shot, smoke, a red ring on the water and a red "!" badge, and its
+  lantern blazes. All ships lit gets rings, sparkles, a lamp flare, a small
+  camera swing and a chime, and the card says the pirates never saw a thing.
+  Bloom makes the light glow.
 - **Sound.** All Web Audio, no files: a glassy click to place, a swish to
   flip, a plop to remove, a horn per ship on a pentatonic scale (several
-  ships lit at once make a chord), a bell chord on a solve and a quiet sea.
+  ships lit at once make a chord), a cannon and a low two-note warning when
+  a pirate sees the light, a bell chord on a solve and a quiet sea.
   Starts on the first tap; a mute button in the header is remembered.
 - **Feel.** A short vibration per tap where supported.
 - **Fallbacks.** No WebGL 2, or a lost GPU context, switches to the flat SVG

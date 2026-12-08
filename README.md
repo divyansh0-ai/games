@@ -3,8 +3,9 @@
 A daily light-bending puzzle that runs inside a Reddit post.
 
 You keep a lighthouse on a foggy coast. Ships are stranded in the dark, and you
-place mirrors on the water to bounce your beam onto every one of them. A new
-coast arrives every night, and players can build coasts of their own.
+place mirrors on the water to bounce your beam onto every one of them, while
+keeping it off the pirate ships lurking nearby. A new coast arrives every
+night, and players can build coasts of their own.
 
 > Status: the puzzle, daily posts, saved scores, streaks, streak flair, the
 > "where others put mirrors" map, the level editor, the 3D coast, sound, the
@@ -18,13 +19,18 @@ coast arrives every night, and players can build coasts of their own.
 2. Tap a water tile to place a mirror. Tap again to flip it, and a third time to
    remove it.
 3. Rocks stop the beam. Crystals split it in two.
-4. Light every ship to win.
-5. Use as few mirrors as you can. Matching **par** (the fewest possible) counts
+4. Pirate ships (black sails with a skull) must stay in the dark. If the beam
+   touches one, it stops there, the pirates sound the alarm, and the coast
+   doesn't count until you steer the light away.
+5. Light every ship, with no pirate in the light, to win.
+6. Use as few mirrors as you can. Matching **par** (the fewest possible) counts
    as a perfect solve.
 
 The coast is drawn in 3D: a night sea, a lighthouse whose beam travels out
 tile by tile, ships whose lanterns and sails light up as the beam reaches
-them, and a burst of gold when every ship is lit. Each ship sounds its horn,
+them, pirate ships with a smouldering red lantern that fire a cannon when
+the light finds them, and a burst of gold when every ship is lit. Each ship
+sounds its horn,
 the coast chimes when it is solved, and taps click (the speaker button in the
 corner mutes it all). Keyboard and screen reader players move between tiles
 with the arrow keys and press Enter to place a mirror.
@@ -49,10 +55,11 @@ unless you have chosen flair of your own.
 ## Build your own coast
 
 Tap **Build** under any coast to open the editor. Pick a tile (lighthouse, ship,
-rock, crystal or erase) and tap the board; tap the lighthouse again to turn it.
-As you build, a solver checks the coast and tells you its par, or what is wrong:
-no lighthouse, no ship, no way to light every ship with 8 mirrors or fewer, or
-nothing to do because the light already reaches every ship.
+pirate, rock, crystal or erase) and tap the board; tap the lighthouse again to
+turn it. As you build, a solver checks the coast and tells you its par, or what
+is wrong: no lighthouse, no ship, no way to light every ship (and keep the
+pirates dark) with 8 mirrors or fewer, or nothing to do because the light
+already reaches every ship.
 
 You can show a solution, play your coast before publishing, and then publish it
 as its own post titled with its name, your username and its par. The server
