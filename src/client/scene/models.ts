@@ -31,8 +31,8 @@ export const LAMP_Y = 0.815;
 
 // Colours above 1 are brighter than white and make the bloom glow.
 // Bright enough to glow, soft enough to look at for a while.
-export const BEAM_CORE = new Color(1.75, 1.32, 0.62);
-export const BEAM_GLOW = new Color(0.62, 0.38, 0.15);
+export const BEAM_CORE = new Color(1.35, 1.0, 0.5);
+export const BEAM_GLOW = new Color(0.5, 0.3, 0.12);
 const LAMP_HOT = new Color(3.4, 2.6, 1.3);
 const LANTERN_LIT = new Color(5.0, 3.4, 1.3);
 const LANTERN_DARK = new Color('#4a3d2a');
@@ -414,7 +414,7 @@ export const makeShip = (kit: Kit, seed: number, design: ShipDesign): Ship => {
     design === 'galleon'
       ? -Math.PI / 2 + (random() < 0.5 ? -0.7 : 0.7)
       : (random() - 0.5) * 1.1 + (random() < 0.5 ? 0 : Math.PI);
-  boat.scale.setScalar(design === 'sloop' ? 1.25 : 1.2);
+  boat.scale.setScalar(design === 'sloop' ? 1.45 : 1.4);
   root.add(boat);
 
   const hull = (design === 'liner' ? mat.linerHull : mat.hull).clone();
@@ -536,11 +536,12 @@ export const makeShip = (kit: Kit, seed: number, design: ShipDesign): Ship => {
 
 // Sets a ship's lantern, sails and light pool for how lit it is (0 to 1).
 export const paintShip = (ship: Ship, lit: number) => {
-  ship.lantern.color.copy(LANTERN_DARK).lerp(LANTERN_LIT, lit);
-  ship.sails.emissiveIntensity = ship.glow * lit;
-  ship.hull.emissiveIntensity = 0.35 * lit;
-  ship.halo.opacity = 0.9 * lit;
-  ship.pool.opacity = 0.6 * lit;
+  const shown = 0.32 + 0.68 * lit;
+  ship.lantern.color.copy(LANTERN_DARK).lerp(LANTERN_LIT, shown);
+  ship.sails.emissiveIntensity = ship.glow * (0.12 + 0.88 * lit);
+  ship.hull.emissiveIntensity = 0.08 + 0.27 * lit;
+  ship.halo.opacity = 0.75 * shown;
+  ship.pool.opacity = 0.18 + 0.42 * lit;
 };
 
 export type Pirate = {

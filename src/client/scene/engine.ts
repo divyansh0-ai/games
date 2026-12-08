@@ -430,7 +430,7 @@ export class CoastEngine {
     this.fillLight = new DirectionalLight(new Color('#c9d6f2'), 1.8);
     this.fillLight.position.set(-3, 7, 8);
     this.skyLight = new HemisphereLight(new Color('#45679c'), new Color('#0a1222'), 1.0);
-    this.lamp = new PointLight(new Color('#ffc46b'), 0, 7, 1.6);
+    this.lamp = new PointLight(new Color('#ffc46b'), 0, 10, 1.2);
     this.scene.add(this.keyLight, this.fillLight, this.skyLight, this.lamp);
 
     this.water = createWater(7, this.style);

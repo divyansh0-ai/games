@@ -40,7 +40,7 @@ export const makeRain = (count: number, random: () => number): Rain => {
     uniforms: {
       uTime: { value: 0 },
       uColor: { value: new Color(0.62, 0.7, 0.78) },
-      uOpacity: { value: 0.32 },
+      uOpacity: { value: 0.2 },
     },
     vertexShader: /* glsl */ `
       attribute float aEnd;

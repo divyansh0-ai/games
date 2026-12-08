@@ -221,9 +221,9 @@ export class BeamLayer {
 
   constructor(capacity: number) {
     this.capacity = capacity;
-    this.coreGeometry = new CylinderGeometry(0.024, 0.024, 1, 8, 1, true);
+    this.coreGeometry = new CylinderGeometry(0.017, 0.017, 1, 8, 1, true);
     this.coreGeometry.translate(0, 0.5, 0);
-    this.glowGeometry = new CylinderGeometry(0.1, 0.1, 1, 12, 1, true);
+    this.glowGeometry = new CylinderGeometry(0.065, 0.065, 1, 12, 1, true);
     this.glowGeometry.translate(0, 0.5, 0);
     this.glowMaterial = new ShaderMaterial({
       uniforms: { uOpacity: { value: 0.6 } },
