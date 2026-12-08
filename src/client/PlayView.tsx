@@ -109,6 +109,8 @@ type Props = {
   summary: ReactNode;
   cardActions: ReactNode;
   footerActions: ReactNode;
+  // Today's coast follows the player's clock; other coasts keep their own sky.
+  clock?: boolean;
 };
 
 export const PlayView = (props: Props) => {
@@ -216,7 +218,8 @@ export const PlayView = (props: Props) => {
     }
   };
 
-  const page = liveStyle(sky, clock).page;
+  const followClock = props.clock ?? false;
+  const page = liveStyle(sky, clock, followClock).page;
   // Frosted glass tinted with the sky's own colour.
   const glass = { backgroundColor: `${page}66` };
   const spotted = trace.spotted.size > 0;
@@ -248,6 +251,7 @@ export const PlayView = (props: Props) => {
             if (cardDue > 0) setCardOpen(true);
           }}
           sky={sky}
+          clock={followClock}
           onLightning={playThunder}
           insets={insets}
         />
@@ -266,7 +270,7 @@ export const PlayView = (props: Props) => {
           <div className="flex items-center gap-1">{left}</div>
           <div className="text-center min-w-0">
             <p className="text-[11px] uppercase tracking-[0.12em] text-[#b7c6d9] truncate">
-              {kicker} · {liveName(sky, clock)}
+              {kicker} · {liveName(sky, clock, followClock)}
             </p>
             <h1 className="text-lg font-semibold truncate drop-shadow">{coast.name}</h1>
           </div>

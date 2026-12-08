@@ -27,6 +27,8 @@ type Props = {
   onPirateSpotted?: (cell: number) => void;
   // The time of day and weather (a moonlit night if not given).
   sky?: Sky;
+  // Follow the player's clock rather than the coast's own sky.
+  clock?: boolean;
   // Lightning has struck; time for thunder.
   onLightning?: () => void;
   // The solve's celebration is over (in 3D, the ships have sailed home).
@@ -56,6 +58,7 @@ export const CoastScene = (props: Props) => {
   const { board, trace, mirrors, onTap, heat, editing } = props;
   const guide = props.guide ?? null;
   const sky = props.sky ?? 'night';
+  const clock = props.clock ?? true;
   const insetTop = props.insets?.top ?? 0;
   const insetBottom = props.insets?.bottom ?? 0;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -107,8 +110,8 @@ export const CoastScene = (props: Props) => {
   }, [insetTop, insetBottom, mode]);
 
   useEffect(() => {
-    engineRef.current?.update({ board, trace, mirrors, heat, editing, guide, sky });
-  }, [board, trace, mirrors, heat, editing, guide, sky, mode]);
+    engineRef.current?.update({ board, trace, mirrors, heat, editing, guide, sky, clock });
+  }, [board, trace, mirrors, heat, editing, guide, sky, clock, mode]);
 
   // The flat board has no beam to follow, so it reports lit ships (and
   // spotted pirates) at once.

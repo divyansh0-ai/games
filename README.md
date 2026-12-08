@@ -45,7 +45,7 @@ Milky Way and shooting stars after midnight, a **sunrise** with gulls and a
 golden path on the water, bright **day** over a turquoise sea, a
 pink-and-orange **evening**, then a **moonlit night**. The light changes
 gradually as time passes, even while you play, and the header says which
-part of the day it is. Stormy coasts are the exception: they keep their
+part of the day it is. That is today's coast; the extra coasts (**More coasts** on a post) each keep their own sky, so every level looks different. Stormy coasts are the exception: they keep their
 **thunderstorm**, with rain, lightning and thunder, at any hour. The board is
 the same sea as everything around it, with only a faint grid, so it feels
 part of the scene. To see another hour, set localStorage `lightkeeper.hour`

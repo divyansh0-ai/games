@@ -220,6 +220,7 @@ export const App = () => {
             {buildButton}
           </>
         }
+        clock
       />
     );
   }

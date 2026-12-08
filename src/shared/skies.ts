@@ -393,8 +393,18 @@ export const periodAtHour = (hour: number): Period =>
 
 // What a coast looks like now: a storm stays a storm; any other sky follows
 // the clock.
-export const liveStyle = (sky: Sky, date: Date): SkyStyle =>
-  sky === 'storm' ? SKY_STYLES.storm : styleAtHour(hourOf(date));
+// A coast that doesn't follow the clock (the extra coasts on a post, or
+// practice) keeps its own sky, so each level has its own look.
+export const liveStyle = (sky: Sky, date: Date, clock = true): SkyStyle =>
+  sky === 'storm' || !clock ? SKY_STYLES[sky] : styleAtHour(hourOf(date));
 
-export const liveName = (sky: Sky, date: Date): string =>
-  sky === 'storm' ? 'Storm' : periodAtHour(hourOf(date));
+const OWN_NAMES: Readonly<Record<Sky, string>> = {
+  night: 'Moonlight',
+  dawn: 'Sunrise',
+  sunset: 'Sunset',
+  storm: 'Storm',
+  galaxy: 'Stars',
+};
+
+export const liveName = (sky: Sky, date: Date, clock = true): string =>
+  sky === 'storm' || !clock ? OWN_NAMES[sky] : periodAtHour(hourOf(date));

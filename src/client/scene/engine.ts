@@ -91,6 +91,9 @@ export type SceneState = {
   guide: number | null;
   // The time of day and weather.
   sky: Sky;
+  // Whether the sky follows the player's clock (today's coast) or keeps the
+  // coast's own sky.
+  clock: boolean;
 };
 
 export type SceneEvents = {
@@ -341,6 +344,7 @@ export class CoastEngine {
   // The sky and the weather and scenery that go with it.
   private style: SkyStyle = SKY_STYLES.night;
   private sky: Sky = 'night';
+  private clock = true;
   private clockAt = 0;
   private scenery: Scenery | null = null;
   private scenerySeed = 1;
@@ -473,7 +477,9 @@ export class CoastEngine {
 
     if (state.board.size !== this.boardSize) this.resetBoard(state.board.size);
     if (first) this.scenerySeed = seedOf(state.board);
-    if (first || previous.sky !== state.sky) this.applySky(state.sky);
+    if (first || previous.sky !== state.sky || previous.clock !== state.clock) {
+      this.applySky(state.sky, state.clock);
+    }
     if (first || previous.board !== state.board) this.syncTiles(state.board, now, first);
     if (first || previous.mirrors !== state.mirrors) this.syncMirrors(state.mirrors, now);
     if (
@@ -741,9 +747,10 @@ export class CoastEngine {
 
   // ---- Skies and weather ----------------------------------------------
 
-  private applySky(sky: Sky) {
+  private applySky(sky: Sky, clock: boolean) {
     this.sky = sky;
-    this.paintSky(liveStyle(sky, new Date()));
+    this.clock = clock;
+    this.paintSky(liveStyle(sky, new Date(), clock));
     this.buildScenery();
     this.buildWeather();
   }
@@ -756,7 +763,7 @@ export class CoastEngine {
 
   // Follows the clock: called every couple of seconds.
   private followClock(now: number) {
-    if (this.sky === 'storm' || now - this.clockAt < 2000) return;
+    if (this.sky === 'storm' || !this.clock || now - this.clockAt < 2000) return;
     this.clockAt = now;
     const next = liveStyle(this.sky, new Date());
     const weatherChanged = CoastEngine.weatherOf(next) !== CoastEngine.weatherOf(this.style);
@@ -794,7 +801,7 @@ export class CoastEngine {
       this.scene.remove(this.scenery.group);
       this.scenery.dispose();
     }
-    this.scenery = makeScenery(this.boardSize, this.scenerySeed, this.sky !== 'storm', this.radial);
+    this.scenery = makeScenery(this.boardSize, this.scenerySeed, this.clock ? this.sky !== 'storm' : this.style.snow, this.radial);
     this.scene.add(this.scenery.group);
   }
 
