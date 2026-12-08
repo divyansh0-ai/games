@@ -26,7 +26,12 @@ type Mode =
   | { kind: 'post'; puzzle: PuzzleResponse }
   | { kind: 'practice' };
 
-type View = { screen: 'play' } | { screen: 'editor' } | { screen: 'test'; coast: CoastData };
+// "practice" on a post plays the starter coasts, then returns to the post.
+type View =
+  | { screen: 'play' }
+  | { screen: 'practice' }
+  | { screen: 'editor' }
+  | { screen: 'test'; coast: CoastData };
 
 type Saving =
   | { status: 'idle' }
@@ -149,7 +154,7 @@ export const App = () => {
     );
   }
 
-  if (mode.kind === 'post') {
+  if (mode.kind === 'post' && view.screen !== 'practice') {
     const { puzzle } = mode;
     const save = (solution: Mirrors) => {
       setSaving({ status: 'saving' });
@@ -195,14 +200,26 @@ export const App = () => {
           />
         }
         cardActions={
-          <ShareActions
-            puzzle={puzzle}
-            saving={saving}
-            onShared={() => setMode(updatePuzzle({ commented: true }))}
-            onJoined={() => setMode(updatePuzzle({ joined: true }))}
-          />
+          <>
+            <ShareActions
+              puzzle={puzzle}
+              saving={saving}
+              onShared={() => setMode(updatePuzzle({ commented: true }))}
+              onJoined={() => setMode(updatePuzzle({ joined: true }))}
+            />
+            <button className={SECONDARY} onClick={() => setView({ screen: 'practice' })}>
+              Play more coasts
+            </button>
+          </>
         }
-        footerActions={buildButton}
+        footerActions={
+          <>
+            <button className={PILL} onClick={() => setView({ screen: 'practice' })}>
+              More coasts
+            </button>
+            {buildButton}
+          </>
+        }
       />
     );
   }
@@ -253,7 +270,18 @@ export const App = () => {
           </button>
         )
       }
-      footerActions={buildButton}
+      footerActions={
+        mode.kind === 'post' ? (
+          <>
+            <button className={PILL} onClick={() => setView({ screen: 'play' })}>
+              Today’s coast
+            </button>
+            {buildButton}
+          </>
+        ) : (
+          buildButton
+        )
+      }
     />
   );
 };

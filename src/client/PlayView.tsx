@@ -318,7 +318,7 @@ export const PlayView = (props: Props) => {
                   : (coast.hint ?? '')}
             </p>
           )}
-          <div className="flex justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             {canShowHeat && !cardOpen && (
               <button className={PILL} onClick={() => setShowHeat((on) => !on)} aria-pressed={showHeat}>
                 {showHeat ? 'Hide others' : 'Others'}
