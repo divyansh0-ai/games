@@ -7,11 +7,18 @@ place mirrors on the water to bounce your beam onto every one of them, while
 keeping it off the pirate ships lurking nearby. A new coast arrives every
 night, and players can build coasts of their own.
 
-> Status: the puzzle, daily posts, saved scores, streaks, streak flair, the
-> "where others put mirrors" map, the level editor, the 3D coast, sound, the
-> live feed splash and sharing to the comments are built. None of it has run
-> on Reddit yet: see [Check on Reddit](#check-on-reddit) for what to try
-> first, and [DESIGN.md](DESIGN.md) for the plan.
+**Play it:** open a Lightkeeper post on Reddit (desktop or the Reddit app)
+and tap **Light the coast**. Built for Reddit's Game of the Day Hackathon
+with Devvit Web.
+
+**Highlights**
+- A new coast every day, with par worked out by a solver, streaks shown as
+  flair, and spoiler-free sharing to the comments.
+- A 3D night sea with islands, galleons and ocean liners, pirate ships to keep
+  in the dark, and a sky that follows your clock from sunrise to starry night.
+- Ten more coasts to play after the daily one, each under its own sky.
+- A level editor: players build coasts, the solver checks them, and each one
+  becomes its own post.
 
 ## How to play
 
@@ -28,8 +35,7 @@ night, and players can build coasts of their own.
    ("Mirrors 3/4"). With none left, lift one before placing another.
 
 When every ship is lit, they sail home to the lighthouse and the camera
-follows one of them in, then the result card opens. The header and footer
-are frosted glass over the coast, which fills the screen. While a pirate
+follows one of them in, then the result card opens. While a pirate
 sees your light, the screen's edges glow red and a skull marks the ship.
 
 The coast is drawn in 3D: a sea with islands, wooded hills and mountains
@@ -48,8 +54,7 @@ gradually as time passes, even while you play, and the header says which
 part of the day it is. That is today's coast; the extra coasts (**More coasts** on a post) each keep their own sky, so every level looks different. Stormy coasts are the exception: they keep their
 **thunderstorm**, with rain, lightning and thunder, at any hour. The board is
 the same sea as everything around it, with only a faint grid, so it feels
-part of the scene. To see another hour, set localStorage `lightkeeper.hour`
-(for example `19.5`) and reload. Keyboard and screen reader players move between tiles
+part of the scene. Keyboard and screen reader players move between tiles
 with the arrow keys and press Enter to place a mirror.
 
 After you solve tonight's coast you see how you did against par, how many
@@ -128,36 +133,15 @@ can't keep up. To keep full quality while testing, run
 Do **not** run `npm run launch` during the hackathon. It submits the app for
 publishing, and the hackathon asks entrants to upload and playtest only.
 
-## Check on Reddit
+## Tested
 
-The game has been played in a headless browser at phone and desktop sizes,
-in practice mode and against the mock server, but not yet inside Reddit, and
-sound and vibration can't be heard or felt there. After `npm run login` and
-`npm run dev`, check:
+Played on Reddit on desktop and in the Reddit app on a phone: daily posts,
+saved scores and streak flair, sharing to the comments, joining, the extra
+coasts and the editor. Unit tests check every starter coast's par and compare
+the solver against trying every possible mirror layout.
 
-1. **The 3D coast** opens in the expanded view on desktop and in the iOS and
-   Android apps. If a device has no WebGL 2, the flat board appears instead;
-   note which you see. Check it stays smooth on a mid-range phone, and that
-   taps land on the tile under your finger.
-2. **Sound** starts on the first tap. On iPhones check it plays with the
-   silent switch both ways, that the mute button works and is remembered,
-   and that the sea stops when you leave the post.
-3. **Share in the comments** posts the line as you (`runAs: 'USER'`, with
-   `SUBMIT_COMMENT` in `devvit.json`), only once per player per post, and the
-   toast shows. If Reddit refuses, the server log says why
-   ("Comment failed for ..."). User actions may need Reddit's approval
-   before they work for players other than you.
-4. **Join r/...** subscribes you (`SUBSCRIBE_TO_SUBREDDIT`).
-5. **The feed splash** loads tonight's coast inline, fits the post's height,
-   and its button opens the game.
-6. **The loading background**: `devvit.json` sets each view's
-   `styles.backgroundColor` to the game's dark blue (an experimental option in
-   this Devvit version). If `devvit upload` rejects it, delete the two
-   `styles` blocks.
-7. **Load time**: the game's script is about 670 KB (Three.js) plus 230 KB
-   shared with the splash. Check how long the expanded view takes to appear
-   on a phone.
-8. **Vibration** on tap works on Android (iOS doesn't support it).
+To preview another time of day while testing, run
+`localStorage.setItem('lightkeeper.hour', '19.5')` in the console and reload.
 
 ## Project layout
 
