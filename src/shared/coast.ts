@@ -11,6 +11,8 @@
 //      pirate in the light is not solved)
 //   ^ > v <  the lighthouse, facing up, right, down or left
 
+import type { Sky } from './sky.ts';
+
 export type Dir = 'N' | 'E' | 'S' | 'W';
 
 export const DIRS: readonly Dir[] = ['N', 'E', 'S', 'W'];
@@ -37,6 +39,8 @@ export type CoastData = {
   par: number;
   map: readonly string[];
   hint?: string;
+  // The time of day and weather; see sky.ts. Without one, the id picks it.
+  sky?: Sky;
 };
 
 export type Board = {

@@ -17,6 +17,10 @@ let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let seaStarted = false;
+// Rain heard over the sea in a storm: the sky asks for it with setWeather,
+// and it starts with the rest of the audio on the first tap.
+let rainWanted = false;
+let rain: { source: AudioBufferSourceNode; level: GainNode } | null = null;
 const listeners = new Set<() => void>();
 
 export const isMuted = () => muted;
@@ -65,6 +69,44 @@ export const unlockAudio = () => {
     seaStarted = true;
     startSea(ctx, master);
   }
+  syncRain();
+};
+
+// Rain: white noise, band-passed to a hiss, swelling a little.
+const syncRain = () => {
+  if (!context || !master || muted) return;
+  if (rainWanted && !rain) {
+    const ctx = context;
+    const source = ctx.createBufferSource();
+    source.buffer = whiteNoise(ctx);
+    source.loop = true;
+    const high = ctx.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.value = 900;
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 5200;
+    const level = ctx.createGain();
+    level.gain.setValueAtTime(0.0001, ctx.currentTime);
+    level.gain.exponentialRampToValueAtTime(0.05, ctx.currentTime + 2);
+    source.connect(high).connect(low).connect(level).connect(master);
+    source.start();
+    rain = { source, level };
+  } else if (!rainWanted && rain) {
+    const { source, level } = rain;
+    rain = null;
+    const t = context.currentTime;
+    level.gain.cancelScheduledValues(t);
+    level.gain.setValueAtTime(Math.max(0.0001, level.gain.value), t);
+    level.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    source.stop(t + 0.85);
+  }
+};
+
+// Turns the sound of rain on or off (for a stormy coast).
+export const setWeather = (raining: boolean) => {
+  rainWanted = raining;
+  syncRain();
 };
 
 export const setMuted = (value: boolean) => {
@@ -314,6 +356,29 @@ export const playCannon = () => {
   hiss(ctx, master, t, 0.07, 0.22, 2300, 0.8);
   brass(ctx, master, 146.83, t + 0.32, 0.3, 0.13);
   brass(ctx, master, 138.59, t + 0.62, 0.55, 0.13);
+};
+
+// Thunder after lightning: a crack, then a long low rumble that rolls away.
+export const playThunder = () => {
+  const ctx = audio();
+  if (!ctx || !master) return;
+  const t = ctx.currentTime + 0.35 + Math.random() * 0.7;
+  const source = ctx.createBufferSource();
+  source.buffer = whiteNoise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 0.7;
+  filter.frequency.setValueAtTime(900, t);
+  filter.frequency.exponentialRampToValueAtTime(90, t + 2.6);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.5, t + 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.22, t + 0.6);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+  source.connect(filter).connect(gain).connect(master);
+  source.start(t, Math.random());
+  source.stop(t + 3.3);
+  tone(ctx, master, { type: 'sine', from: 62, to: 34, start: t, attack: 0.08, decay: 2.2, peak: 0.28 });
 };
 
 // A short buzz on phones that support it.

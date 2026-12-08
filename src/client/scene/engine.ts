@@ -5,6 +5,7 @@ import {
   Color,
   DirectionalLight,
   Float32BufferAttribute,
+  Fog,
   Group,
   HalfFloatType,
   HemisphereLight,
@@ -36,6 +37,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Board, Dir, Mirror, Mirrors } from '../../shared/coast.ts';
 import { STEP, cellXY } from '../../shared/coast.ts';
 import type { Trace } from '../../shared/beam.ts';
+import type { Sky } from '../../shared/sky.ts';
 import { BeamLayer, buildSegments, lampPoint, tileCentre } from './beam.ts';
 import { Ripples, Sparkles } from './effects.ts';
 import type { Crystal, Kit, Lighthouse, MirrorRig, Pirate, Pointer, Rock, Ship } from './models.ts';
@@ -54,17 +56,25 @@ import {
   makeShip,
   paintPirate,
   paintShip,
+  seeded,
 } from './models.ts';
+import type { Scenery } from './scenery.ts';
+import { makeScenery } from './scenery.ts';
+import type { SkyStyle } from './skies.ts';
+import { SKY_STYLES } from './skies.ts';
+import type { Bolt, Flock, Rain } from './weather.ts';
+import { makeBolt, makeFlock, makeRain } from './weather.ts';
 import {
   alertTexture,
   arrowTexture,
+  birdTexture,
   numberTexture,
   radialTexture,
   skullTexture,
   starTexture,
 } from './textures.ts';
 import type { Water } from './water.ts';
-import { createWater } from './water.ts';
+import { createWater, paintSea, tint } from './water.ts';
 
 // Everything the coast shows. The engine compares each update with the last
 // one and animates what changed.
@@ -78,6 +88,8 @@ export type SceneState = {
   editing: boolean;
   // A tile to point at for a first-time player.
   guide: number | null;
+  // The time of day and weather.
+  sky: Sky;
 };
 
 export type SceneEvents = {
@@ -87,6 +99,8 @@ export type SceneEvents = {
   onAllLit: () => void;
   // The beam has just reached a pirate ship.
   onPirateSpotted: (cell: number) => void;
+  // Lightning has struck; thunder follows.
+  onLightning: () => void;
   // WebGL stopped working (for example the GPU was reset).
   onLost: () => void;
 };
@@ -99,9 +113,6 @@ const FOV = 34;
 // Room left around the board, in normalised screen units (2 across).
 const MARGIN = 0.05;
 const MOON = new Vector3(-0.45, 0.78, -0.55).normalize();
-// Where the moon is for its reflection on the water: low behind the coast, so
-// its path of glints lies past the far edge and leaves the tiles clear.
-const MOON_PATH = new Vector3(0.12, 0.6, -0.79).normalize();
 const WHITE_SPLASH = new Color(0.55, 0.75, 1.0);
 const GOLD_RING = new Color(1.6, 1.1, 0.35);
 const SPARK = new Color(2.6, 1.8, 0.7);
@@ -109,6 +120,21 @@ const ALARM_RING = new Color(1.7, 0.28, 0.16);
 const SMOKE = new Color(0.5, 0.5, 0.56);
 
 const INTRO_MS = 380;
+
+// The same coast always gets the same islands.
+const seedOf = (board: Board) => {
+  let hash = 7;
+  board.tiles.forEach((kind, cell) => {
+    if (kind !== 'water') hash = (Math.imul(hash, 31) + cell * 7 + kind.length) >>> 0;
+  });
+  return hash;
+};
+
+// A CSS hex colour as sRGB numbers from 0 to 1, for the edge pass.
+const srgbOf = (hex: string): [number, number, number] => {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+};
 
 const easeOutBack = (t: number) => {
   const c = 1.9;
@@ -248,12 +274,17 @@ export class CoastEngine {
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
+  private readonly edge: ShaderPass;
+  private readonly keyLight: DirectionalLight;
+  private readonly fillLight: DirectionalLight;
+  private readonly skyLight: HemisphereLight;
   private readonly kit: Kit;
   private readonly radial: CanvasTexture;
   private readonly star: CanvasTexture;
   private readonly arrow: CanvasTexture;
   private readonly skull: CanvasTexture;
   private readonly alert: CanvasTexture;
+  private readonly bird: CanvasTexture;
   private readonly environment: Texture;
   private readonly beam: BeamLayer;
   private readonly ripples: Ripples;
@@ -293,6 +324,20 @@ export class CoastEngine {
   private celebrationAt = -Infinity;
   private swinging = false;
   private solveGlow = 0;
+
+  // The sky and the weather and scenery that go with it.
+  private style: SkyStyle = SKY_STYLES.night;
+  private scenery: Scenery | null = null;
+  private scenerySeed = 1;
+  private rain: Rain | null = null;
+  private bolt: Bolt | null = null;
+  private flock: Flock | null = null;
+  private readonly weatherRandom = seeded(97);
+  private nextStrike = 0;
+  private strikeAt = -Infinity;
+  // A shooting star, in the reflected sky's coordinates (see water.ts).
+  private meteor: { x: number; y: number; dx: number; dy: number; start: number } | null = null;
+  private nextMeteor = 0;
 
   private hoverCell: number | null = null;
   private hoverAmount = 0;
@@ -349,7 +394,8 @@ export class CoastEngine {
     this.bloom = new UnrealBloomPass(new Vector2(1, 1), 0.6, 0.1, 0.9);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    this.composer.addPass(new ShaderPass(EDGE_SHADER));
+    this.edge = new ShaderPass(EDGE_SHADER);
+    this.composer.addPass(this.edge);
 
     this.scene.background = PAGE.clone();
     this.radial = radialTexture();
@@ -357,20 +403,22 @@ export class CoastEngine {
     this.arrow = arrowTexture();
     this.skull = skullTexture();
     this.alert = alertTexture();
+    this.bird = birdTexture();
     this.environment = nightEnvironment(this.renderer);
     this.kit = createKit(this.radial, this.environment, this.skull);
 
     // The moon, behind the coast, rims things in cool light; a softer light
     // from the player's side shows their fronts.
-    const moon = new DirectionalLight(new Color('#b9cdfb'), 1.7);
-    moon.position.copy(MOON).multiplyScalar(10);
-    const fill = new DirectionalLight(new Color('#c9d6f2'), 1.8);
-    fill.position.set(-3, 7, 8);
-    const sky = new HemisphereLight(new Color('#45679c'), new Color('#0a1222'), 1.0);
+    // (Each sky sets their colours: see applySky.)
+    this.keyLight = new DirectionalLight(new Color('#b9cdfb'), 1.7);
+    this.keyLight.position.copy(MOON).multiplyScalar(10);
+    this.fillLight = new DirectionalLight(new Color('#c9d6f2'), 1.8);
+    this.fillLight.position.set(-3, 7, 8);
+    this.skyLight = new HemisphereLight(new Color('#45679c'), new Color('#0a1222'), 1.0);
     this.lamp = new PointLight(new Color('#ffc46b'), 0, 7, 1.6);
-    this.scene.add(moon, fill, sky, this.lamp);
+    this.scene.add(this.keyLight, this.fillLight, this.skyLight, this.lamp);
 
-    this.water = createWater(7, MOON_PATH, PAGE);
+    this.water = createWater(7, this.style);
     this.scene.add(this.water.mesh);
     this.beam = new BeamLayer(16 * 7 * 7);
     this.ripples = new Ripples(this.kit.geo.ring);
@@ -409,6 +457,8 @@ export class CoastEngine {
     const first = previous === null;
 
     if (state.board.size !== this.boardSize) this.resetBoard(state.board.size);
+    if (first) this.scenerySeed = seedOf(state.board);
+    if (first || previous.sky !== state.sky) this.applySky(state.sky);
     if (first || previous.board !== state.board) this.syncTiles(state.board, now, first);
     if (first || previous.mirrors !== state.mirrors) this.syncMirrors(state.mirrors, now);
     if (
@@ -486,6 +536,9 @@ export class CoastEngine {
     this.arrow.dispose();
     this.skull.dispose();
     this.alert.dispose();
+    this.bird.dispose();
+    this.clearWeather();
+    this.scenery?.dispose();
     this.environment.dispose();
     for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
@@ -625,6 +678,10 @@ export class CoastEngine {
       else near = mid;
     }
     this.distance = far;
+    if (this.scene.fog instanceof Fog) {
+      this.scene.fog.near = far + this.style.fogNear;
+      this.scene.fog.far = far + this.style.fogFar;
+    }
     const b = box(far);
     this.offset = {
       x: ((b.minX + b.maxX) / 2) * (width / 2),
@@ -647,10 +704,143 @@ export class CoastEngine {
     for (const [cell] of this.tiles) this.removeTile(cell, performance.now(), false);
     this.scene.remove(this.water.mesh);
     this.water.dispose();
-    this.water = createWater(size, MOON_PATH, PAGE);
+    this.water = createWater(size, this.style);
     this.scene.add(this.water.mesh);
     this.boardSize = size;
+    if (this.scenery) this.buildScenery();
     this.fit();
+  }
+
+  // ---- Skies and weather ----------------------------------------------
+
+  private applySky(sky: Sky) {
+    const style = SKY_STYLES[sky];
+    this.style = style;
+    paintSea(this.water.uniforms, style);
+    this.keyLight.color.set(style.key);
+    this.keyLight.intensity = style.keyIntensity;
+    this.keyLight.position.set(...style.keyDir).normalize().multiplyScalar(10);
+    this.fillLight.color.set(style.fill);
+    this.fillLight.intensity = style.fillIntensity;
+    this.skyLight.color.set(style.above);
+    this.skyLight.groundColor.set(style.below);
+    this.skyLight.intensity = style.ambient;
+    this.renderer.toneMappingExposure = style.exposure;
+    this.bloom.strength = style.bloom;
+    this.scene.background = new Color(style.page);
+    this.scene.fog = new Fog(tint(style.haze), this.distance + style.fogNear, this.distance + style.fogFar);
+    const page = this.edge.uniforms.uPage;
+    if (page) page.value = new Vector3(...srgbOf(style.page));
+    this.buildScenery();
+    this.buildWeather();
+  }
+
+  private buildScenery() {
+    if (this.scenery) {
+      this.scene.remove(this.scenery.group);
+      this.scenery.dispose();
+    }
+    this.scenery = makeScenery(this.boardSize, this.scenerySeed, this.style.snow, this.radial);
+    this.scene.add(this.scenery.group);
+  }
+
+  private clearWeather() {
+    for (const object of [this.rain?.lines, this.bolt?.group, this.flock?.group]) {
+      if (object) this.scene.remove(object);
+    }
+    this.rain?.dispose();
+    this.bolt?.dispose();
+    this.flock?.dispose();
+    this.rain = null;
+    this.bolt = null;
+    this.flock = null;
+  }
+
+  private buildWeather() {
+    this.clearWeather();
+    const style = this.style;
+    const now = performance.now();
+    if (style.rain > 0) {
+      this.rain = makeRain(this.reducedMotion ? 250 : 650, this.weatherRandom);
+      this.scene.add(this.rain.lines);
+    }
+    // No lightning for players who ask for less motion: it flashes.
+    if (style.lightning && !this.reducedMotion) {
+      this.bolt = makeBolt();
+      this.scene.add(this.bolt.group);
+      this.nextStrike = now + 2200 + this.weatherRandom() * 2500;
+    }
+    if (style.birds > 0) {
+      this.flock = makeFlock(style.birds, this.bird, style.birdColor, this.weatherRandom);
+      this.scene.add(this.flock.group);
+    }
+    this.meteor = null;
+    this.nextMeteor = now + 2500;
+    this.water.uniforms.uMeteorFade.value = 0;
+    this.water.uniforms.uFlash.value = 0;
+  }
+
+  // Rain, lightning, shooting stars and birds, each frame.
+  private tickWeather(now: number, seconds: number) {
+    const style = this.style;
+    this.scenery?.tick(seconds);
+    this.flock?.tick(seconds);
+    const rainTime = this.rain?.material.uniforms.uTime;
+    if (rainTime) rainTime.value = seconds;
+
+    // Lightning: a flash and a flicker, the bolt, and (from the page) thunder.
+    let flash = 0;
+    if (this.bolt) {
+      if (now >= this.nextStrike) {
+        this.strikeAt = now;
+        this.nextStrike = now + 5500 + this.weatherRandom() * 7000;
+        const half = this.boardSize / 2;
+        this.bolt.strike((this.weatherRandom() - 0.5) * 9, -(half + 1.4 + this.weatherRandom() * 2.4), this.weatherRandom);
+        this.events.onLightning();
+      }
+      const since = (now - this.strikeAt) / 1000;
+      const pulse = (at: number, amount: number) => (since >= at ? amount * Math.exp(-(since - at) * 11) : 0);
+      flash = since < 2 ? pulse(0, 1) + pulse(0.17, 0.7) : 0;
+      this.bolt.setOpacity(Math.min(1, flash * 1.3));
+    }
+    this.water.uniforms.uFlash.value = flash * 0.4;
+    this.skyLight.intensity = style.ambient + flash * 1.1;
+    this.keyLight.intensity = style.keyIntensity + flash * 0.7;
+
+    // Now and then a shooting star crosses the sky, seen in the water.
+    if (style.meteors && !this.reducedMotion) {
+      const random = this.weatherRandom;
+      if (!this.meteor && now >= this.nextMeteor) {
+        const flip = random() < 0.5 ? -1 : 1;
+        // Across the open sea in front of the board, where there is most of it.
+        this.meteor = {
+          x: flip * (-0.36 + random() * 0.08),
+          y: -0.34 + random() * 0.1,
+          dx: flip * (0.42 + random() * 0.15),
+          dy: 0.02 + random() * 0.05,
+          start: now,
+        };
+        this.nextMeteor = now + 3500 + random() * 6500;
+      }
+      const meteor = this.meteor;
+      if (meteor) {
+        const t = (now - meteor.start) / 950;
+        if (t >= 1) {
+          this.meteor = null;
+          this.water.uniforms.uMeteorFade.value = 0;
+        } else {
+          const length = Math.hypot(meteor.dx, meteor.dy);
+          const tail = Math.min(0.2, length * t);
+          this.water.uniforms.uMeteor.value.set(
+            meteor.x + meteor.dx * t,
+            meteor.y + meteor.dy * t,
+            (meteor.dx / length) * tail,
+            (meteor.dy / length) * tail
+          );
+          this.water.uniforms.uMeteorFade.value = Math.sin(Math.PI * t);
+        }
+      }
+    }
   }
 
   private place(object: Object3D, cell: number) {
@@ -1064,6 +1254,7 @@ export class CoastEngine {
       if (swing >= 1) this.swinging = false;
     }
 
+    this.tickWeather(now, seconds);
     this.ripples.tick(now);
     this.sparkles.tick(dt);
   }

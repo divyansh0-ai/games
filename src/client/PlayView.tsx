@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { CoastData, Mirror, Mirrors } from '../shared/coast.ts';
 import { parseCoast } from '../shared/coast.ts';
+import { skyFor } from '../shared/sky.ts';
+import { SKY_STYLES } from './scene/skies.ts';
 import { traceBeam } from '../shared/beam.ts';
 import { CoastScene } from './scene/CoastScene.tsx';
 import { guideCell, markGuided, needsGuide } from './guide.ts';
@@ -12,7 +14,9 @@ import {
   playChime,
   playClick,
   playHorn,
+  playThunder,
   setMuted,
+  setWeather,
   subscribeMuted,
   unlockAudio,
 } from './sound.ts';
@@ -103,6 +107,7 @@ export const PlayView = (props: Props) => {
   const [showHeat, setShowHeat] = useState(false);
 
   const board = useMemo(() => parseCoast(coast.map), [coast]);
+  const sky = skyFor(coast);
   const trace = useMemo(() => traceBeam(board, mirrors), [board, mirrors]);
   // On the first coast a player ever opens, point at a good first tile.
   const [guide, setGuide] = useState<number | null>(() => (needsGuide() ? guideCell(board) : null));
@@ -113,6 +118,12 @@ export const PlayView = (props: Props) => {
     const timer = window.setTimeout(() => setCardOpen(true), CARD_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [cardDue]);
+
+  // Rain falls on stormy coasts (heard once the audio starts).
+  useEffect(() => {
+    setWeather(sky === 'storm');
+    return () => setWeather(false);
+  }, [sky]);
 
   // Escape closes the card, as a tap outside it does.
   useEffect(() => {
@@ -156,7 +167,10 @@ export const PlayView = (props: Props) => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] py-3 gap-3 overflow-hidden">
+    <div
+      className="flex flex-col items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] py-3 gap-3 overflow-hidden transition-colors duration-700"
+      style={{ backgroundColor: SKY_STYLES[sky].page }}
+    >
       {/* Above the card's backdrop, so sound can be muted while it is open. */}
       <header className={`${WIDTH} relative z-30 grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-1`}>
         <div className="flex items-center gap-1">{left}</div>
@@ -202,6 +216,8 @@ export const PlayView = (props: Props) => {
             playCannon();
             buzz([40, 60, 40]);
           }}
+          sky={sky}
+          onLightning={playThunder}
         />
       </main>
 

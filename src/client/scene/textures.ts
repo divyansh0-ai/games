@@ -184,3 +184,21 @@ export const alertTexture = (): CanvasTexture => {
   texture.colorSpace = SRGBColorSpace;
   return texture;
 };
+
+// A bird seen from below: two swept wings, for gulls at dawn and dusk.
+export const birdTexture = (): CanvasTexture => {
+  const size = 64;
+  const { canvas, ctx } = canvasOf(size);
+  if (ctx) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(6, 26);
+    ctx.quadraticCurveTo(20, 18, 32, 34);
+    ctx.quadraticCurveTo(44, 18, 58, 26);
+    ctx.stroke();
+  }
+  return new CanvasTexture(canvas);
+};

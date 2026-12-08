@@ -9,6 +9,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'first-light',
     name: 'First Light',
     par: 1,
+    sky: 'dawn',
     hint: 'Tap the water to place a mirror. Light the ship.',
     map: [
       '...o...',
@@ -24,6 +25,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'the-reef',
     name: 'The Reef',
     par: 2,
+    sky: 'sunset',
     hint: 'Rocks stop the light.',
     map: [
       '>......',
@@ -39,6 +41,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'split-tide',
     name: 'Split Tide',
     par: 2,
+    sky: 'galaxy',
     hint: 'A crystal splits the beam to both sides.',
     map: [
       'o.....o',
@@ -54,6 +57,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'harbour-mouth',
     name: 'Harbour Mouth',
     par: 2,
+    sky: 'night',
     map: [
       'o...#..',
       '...*...',
@@ -68,6 +72,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'three-sails',
     name: 'Three Sails',
     par: 4,
+    sky: 'storm',
     map: [
       '..o....',
       '.#...#.',
@@ -82,6 +87,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'black-flag-bay',
     name: 'Black Flag Bay',
     par: 2,
+    sky: 'night',
     hint: 'Pirates lurk here. Steer the light around their ships.',
     map: [
       'o.....p',
@@ -97,6 +103,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'twin-crystals',
     name: 'Twin Crystals',
     par: 4,
+    sky: 'galaxy',
     map: [
       'o..#..o',
       '.......',
@@ -111,6 +118,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'cutlass-cove',
     name: 'Cutlass Cove',
     par: 3,
+    sky: 'sunset',
     map: [
       'o..p...',
       '.......',
@@ -125,6 +133,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'smugglers-run',
     name: 'Smugglers’ Run',
     par: 4,
+    sky: 'storm',
     map: [
       'o.....o',
       '.......',
@@ -139,6 +148,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'cannon-point',
     name: 'Cannon Point',
     par: 5,
+    sky: 'dawn',
     map: [
       'o...p..',
       '...#...',

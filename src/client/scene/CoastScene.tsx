@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Board, Mirrors } from '../../shared/coast.ts';
 import { cellXY } from '../../shared/coast.ts';
 import type { Trace } from '../../shared/beam.ts';
+import type { Sky } from '../../shared/sky.ts';
 import { CoastBoard } from '../CoastBoard.tsx';
 import { tileLabel } from '../labels.ts';
 import { CoastEngine, webglAvailable } from './engine.ts';
@@ -24,6 +25,10 @@ type Props = {
   onAllLit?: () => void;
   // The beam has just reached a pirate ship.
   onPirateSpotted?: (cell: number) => void;
+  // The time of day and weather (a moonlit night if not given).
+  sky?: Sky;
+  // Lightning has struck; time for thunder.
+  onLightning?: () => void;
 };
 
 // A press that moves further than this is a drag (such as a scroll), not a tap.
@@ -45,6 +50,7 @@ type Press = { id: number; x: number; y: number };
 export const CoastScene = (props: Props) => {
   const { board, trace, mirrors, onTap, heat, editing } = props;
   const guide = props.guide ?? null;
+  const sky = props.sky ?? 'night';
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<CoastEngine | null>(null);
   const buttons = useRef(new Map<number, HTMLButtonElement>());
@@ -73,6 +79,7 @@ export const CoastScene = (props: Props) => {
         onShipLit: (cell) => latest.current.onShipLit?.(cell),
         onAllLit: () => latest.current.onAllLit?.(),
         onPirateSpotted: (cell) => latest.current.onPirateSpotted?.(cell),
+        onLightning: () => latest.current.onLightning?.(),
         onLost: () => setMode('flat'),
       });
     } catch (error) {
@@ -88,8 +95,8 @@ export const CoastScene = (props: Props) => {
   }, [mode]);
 
   useEffect(() => {
-    engineRef.current?.update({ board, trace, mirrors, heat, editing, guide });
-  }, [board, trace, mirrors, heat, editing, guide, mode]);
+    engineRef.current?.update({ board, trace, mirrors, heat, editing, guide, sky });
+  }, [board, trace, mirrors, heat, editing, guide, sky, mode]);
 
   // The flat board has no beam to follow, so it reports lit ships (and
   // spotted pirates) at once.

@@ -7,6 +7,9 @@ import type { PuzzleResponse } from '../shared/api.ts';
 import type { Board } from '../shared/coast.ts';
 import { STEP, cellXY, parseCoast } from '../shared/coast.ts';
 import { dayNumber, formatDay } from '../shared/daily.ts';
+import type { Sky } from '../shared/sky.ts';
+import { SKY_NAMES, skyFor } from '../shared/sky.ts';
+import { SKY_STYLES } from './scene/skies.ts';
 import { fetchPuzzle } from './api.ts';
 
 // The small view shown in the feed. It loads the post's coast to show what
@@ -29,8 +32,10 @@ const COLORS = {
 
 // The coast in miniature: where the lighthouse, rocks, crystals and ships
 // are, and which way the light starts. No mirrors, so nothing is given away.
-const CoastMap = ({ board }: { board: Board }) => {
+const CoastMap = ({ board, sky }: { board: Board; sky: Sky }) => {
   const { size, tiles, lighthouse } = board;
+  const tile = SKY_STYLES[sky].tile;
+  const water = typeof tile === 'string' ? tile : COLORS.water;
   const [lx, ly] = cellXY(size, lighthouse.cell);
   const [dx, dy] = STEP[lighthouse.facing];
   return (
@@ -44,7 +49,7 @@ const CoastMap = ({ board }: { board: Board }) => {
         const [x, y] = cellXY(size, cell);
         return (
           <g key={cell} transform={`translate(${x + 0.5} ${y + 0.5})`}>
-            <rect x={-0.45} y={-0.45} width={0.9} height={0.9} rx={0.16} fill={COLORS.water} />
+            <rect x={-0.45} y={-0.45} width={0.9} height={0.9} rx={0.16} fill={water} />
             {kind === 'rock' && (
               <polygon points="-0.3,0.18 -0.12,-0.28 0.2,-0.24 0.32,0.16 0.04,0.3" fill={COLORS.rock} />
             )}
@@ -132,18 +137,18 @@ const play = (event: MouseEvent) => {
   }
 };
 
-const Live = ({ puzzle }: { puzzle: PuzzleResponse }) => {
+const Live = ({ puzzle, sky }: { puzzle: PuzzleResponse; sky: Sky }) => {
   const board = parseCoast(puzzle.coast.map);
   const { solvers, atPar } = puzzle.stats;
   const played = puzzle.best !== null;
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 animate-fade-in">
-      <CoastMap board={board} />
+      <CoastMap board={board} sky={sky} />
       <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-1 min-w-0 max-w-64">
         <p className="text-[11px] uppercase tracking-[0.18em] text-[#7f93ad]">{kicker(puzzle)}</p>
         <h1 className="text-2xl font-semibold leading-tight">{puzzle.coast.name}</h1>
         <p className="text-sm text-[#b7c6d9]">
-          Par {puzzle.coast.par} ·{' '}
+          {SKY_NAMES[sky]} · par {puzzle.coast.par} ·{' '}
           {solvers === 0
             ? 'be the first to light it'
             : `${plural(solvers, 'keeper', 'keepers')} lit it, ${atPar} at par`}
@@ -193,10 +198,17 @@ export const Splash = () => {
     };
   }, []);
 
+  // The card takes the colours of the coast's sky.
+  const sky = state.status === 'ready' ? skyFor(state.puzzle.coast) : 'night';
+  const { glow, page } = SKY_STYLES[sky];
+
   return (
-    <div className="flex flex-col justify-center items-center min-h-screen gap-4 px-4 py-4 bg-[radial-gradient(ellipse_at_top,#14284a_0%,#0a1424_70%)] text-[#e8eef7]">
+    <div
+      className="flex flex-col justify-center items-center min-h-screen gap-4 px-4 py-4 text-[#e8eef7]"
+      style={{ background: `radial-gradient(ellipse at top, ${glow} 0%, ${page} 70%)` }}
+    >
       {state.status === 'ready' ? (
-        <Live puzzle={state.puzzle} />
+        <Live puzzle={state.puzzle} sky={sky} />
       ) : state.status === 'offline' ? (
         <Offline />
       ) : (

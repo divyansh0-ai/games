@@ -16,6 +16,7 @@ import {
   streakFlair,
 } from '../shared/daily.ts';
 import { COASTS } from '../shared/coasts.ts';
+import { SKIES, isSky, skyFor } from '../shared/sky.ts';
 
 describe('days', () => {
   it('reads and writes UTC dates', () => {
@@ -79,5 +80,25 @@ describe('streaks', () => {
   it('read naturally as flair', () => {
     assert.equal(streakFlair(1), 'Keeper · 1 night');
     assert.equal(streakFlair(7), 'Keeper · 7 nights');
+  });
+});
+
+describe('skies', () => {
+  it('gives every starter coast its own sky, two of each', () => {
+    const counts = new Map<string, number>();
+    for (const coast of COASTS) {
+      assert.ok(coast.sky && isSky(coast.sky), coast.id);
+      counts.set(coast.sky, (counts.get(coast.sky) ?? 0) + 1);
+    }
+    for (const sky of SKIES) assert.equal(counts.get(sky), 2, sky);
+  });
+
+  it('picks the same sky for a coast without one, every time', () => {
+    const coast = { id: 'u-mk3x9a1' };
+    assert.ok(isSky(skyFor(coast)));
+    assert.equal(skyFor(coast), skyFor({ id: 'u-mk3x9a1' }));
+    assert.equal(skyFor({ id: 'u-mk3x9a1', sky: 'storm' }), 'storm');
+    const picked = new Set(Array.from({ length: 40 }, (_, i) => skyFor({ id: `u-${i}` })));
+    assert.equal(picked.size, SKIES.length);
   });
 });
