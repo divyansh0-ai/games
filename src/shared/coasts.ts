@@ -1,12 +1,15 @@
 import type { CoastData } from './coast.ts';
 
-// Starter coasts. The first three teach one idea each; the tests check every
-// par against the solver, so a typo here fails `npm run test:unit`.
+// Starter coasts. The first three teach one idea each, and Black Flag Bay
+// brings in pirate ships; the tests check every par against the solver, so a
+// typo here fails `npm run test:unit`. Practice mode plays them in this order,
+// and the daily rotation (coastForDay) cycles through them.
 export const COASTS: readonly CoastData[] = [
   {
     id: 'first-light',
     name: 'First Light',
     par: 1,
+    sky: 'dawn',
     hint: 'Tap the water to place a mirror. Light the ship.',
     map: [
       '...o...',
@@ -22,6 +25,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'the-reef',
     name: 'The Reef',
     par: 2,
+    sky: 'sunset',
     hint: 'Rocks stop the light.',
     map: [
       '>......',
@@ -37,6 +41,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'split-tide',
     name: 'Split Tide',
     par: 2,
+    sky: 'galaxy',
     hint: 'A crystal splits the beam to both sides.',
     map: [
       'o.....o',
@@ -52,6 +57,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'harbour-mouth',
     name: 'Harbour Mouth',
     par: 2,
+    sky: 'night',
     map: [
       'o...#..',
       '...*...',
@@ -66,6 +72,7 @@ export const COASTS: readonly CoastData[] = [
     id: 'three-sails',
     name: 'Three Sails',
     par: 4,
+    sky: 'storm',
     map: [
       '..o....',
       '.#...#.',
@@ -77,9 +84,26 @@ export const COASTS: readonly CoastData[] = [
     ],
   },
   {
+    id: 'black-flag-bay',
+    name: 'Black Flag Bay',
+    par: 2,
+    sky: 'night',
+    hint: 'Pirates lurk here. Steer the light around their ships.',
+    map: [
+      'o.....p',
+      '.......',
+      '...p...',
+      '.......',
+      '.......',
+      '.......',
+      '...^...',
+    ],
+  },
+  {
     id: 'twin-crystals',
     name: 'Twin Crystals',
     par: 4,
+    sky: 'galaxy',
     map: [
       'o..#..o',
       '.......',
@@ -87,6 +111,51 @@ export const COASTS: readonly CoastData[] = [
       '#.....#',
       '...o...',
       '.#...#.',
+      '...^...',
+    ],
+  },
+  {
+    id: 'cutlass-cove',
+    name: 'Cutlass Cove',
+    par: 3,
+    sky: 'sunset',
+    map: [
+      'o..p...',
+      '.......',
+      '...*..p',
+      '..#.#..',
+      '......o',
+      '.p.....',
+      '...^...',
+    ],
+  },
+  {
+    id: 'smugglers-run',
+    name: 'Smugglers’ Run',
+    par: 4,
+    sky: 'storm',
+    map: [
+      'o.....o',
+      '.......',
+      'p..*..p',
+      '.......',
+      '.......',
+      '.......',
+      '...^...',
+    ],
+  },
+  {
+    id: 'cannon-point',
+    name: 'Cannon Point',
+    par: 5,
+    sky: 'dawn',
+    map: [
+      'o...p..',
+      '...#...',
+      'p..*...',
+      '.......',
+      '...#..o',
+      '.......',
       '...^...',
     ],
   },

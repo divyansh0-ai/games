@@ -1,7 +1,11 @@
 import type { KeyboardEvent } from 'react';
-import type { Board, Mirrors, TileKind } from '../shared/coast.ts';
+import type { Board, Mirrors } from '../shared/coast.ts';
 import { STEP, cellXY } from '../shared/coast.ts';
 import type { Trace } from '../shared/beam.ts';
+import { tileLabel } from './labels.ts';
+
+// The flat (SVG) board. The 3D coast in scene/CoastScene.tsx falls back to it
+// when WebGL is not available.
 
 type Props = {
   board: Board;
@@ -12,14 +16,8 @@ type Props = {
   heat: Readonly<Record<string, number>> | null;
   // In the editor every tile can be tapped, not just water.
   editing: boolean;
-};
-
-const LABEL: Readonly<Record<TileKind, string>> = {
-  water: 'Water',
-  rock: 'Rock',
-  crystal: 'Crystal',
-  ship: 'Ship',
-  lighthouse: 'Lighthouse',
+  // A tile to point at for a first-time player.
+  guide?: number | null;
 };
 
 const COLORS = {
@@ -32,6 +30,11 @@ const COLORS = {
   hullLit: '#ffd66e',
   sail: '#aab3bf',
   sailLit: '#fff3c4',
+  pirateHull: '#4a3227',
+  pirateSail: '#1e2027',
+  pirateHem: '#6a7182',
+  bone: '#ece6d8',
+  alarm: '#ff4836',
   tower: '#e8e2d4',
   towerBand: '#c2453b',
   beam: '#ffe9a3',
@@ -40,8 +43,9 @@ const COLORS = {
   heatText: '#ffe2c2',
 };
 
-export const CoastBoard = ({ board, trace, mirrors, onTap, heat, editing }: Props) => {
+export const CoastBoard = ({ board, trace, mirrors, onTap, heat, editing, guide }: Props) => {
   const { size, tiles } = board;
+  const guideAt = guide === null || guide === undefined ? null : cellXY(size, guide);
   const hottest = heat ? Math.max(1, ...Object.values(heat)) : 1;
 
   const onKey = (cell: number) => (event: KeyboardEvent) => {
@@ -79,6 +83,10 @@ export const CoastBoard = ({ board, trace, mirrors, onTap, heat, editing }: Prop
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
+        <radialGradient id="pirateGlow">
+          <stop offset="0%" stopColor={COLORS.alarm} stopOpacity="0.6" />
+          <stop offset="100%" stopColor={COLORS.alarm} stopOpacity="0" />
+        </radialGradient>
         <radialGradient id="shipGlow">
           <stop offset="0%" stopColor={COLORS.hullLit} stopOpacity="0.55" />
           <stop offset="100%" stopColor={COLORS.hullLit} stopOpacity="0" />
@@ -107,7 +115,7 @@ export const CoastBoard = ({ board, trace, mirrors, onTap, heat, editing }: Prop
               ? {
                   role: 'gridcell',
                   tabIndex: 0,
-                  'aria-label': `${LABEL[kind]} ${x + 1},${y + 1}${mirror ? `, mirror ${mirror}` : ''}`,
+                  'aria-label': tileLabel(board, cell, mirrors),
                   onClick: () => onTap(cell),
                   onKeyDown: onKey(cell),
                   className: 'cursor-pointer outline-none focus-visible:opacity-80',
@@ -173,6 +181,34 @@ export const CoastBoard = ({ board, trace, mirrors, onTap, heat, editing }: Prop
                 <polygon points="0.18,0.64 0.82,0.64 0.7,0.8 0.3,0.8" fill={lit ? COLORS.hullLit : COLORS.hull} />
               </g>
             )}
+            {kind === 'pirate' && (
+              <g>
+                {trace.spotted.has(cell) && <circle cx={0.5} cy={0.55} r={0.5} fill="url(#pirateGlow)" />}
+                <line x1={0.5} y1={0.16} x2={0.5} y2={0.64} stroke={COLORS.pirateHem} strokeWidth={0.035} />
+                <rect
+                  x={0.27}
+                  y={0.26}
+                  width={0.46}
+                  height={0.34}
+                  rx={0.03}
+                  fill={COLORS.pirateSail}
+                  stroke={COLORS.pirateHem}
+                  strokeWidth={0.03}
+                />
+                <circle cx={0.5} cy={0.39} r={0.075} fill={COLORS.bone} />
+                <line x1={0.4} y1={0.45} x2={0.6} y2={0.54} stroke={COLORS.bone} strokeWidth={0.035} strokeLinecap="round" />
+                <line x1={0.6} y1={0.45} x2={0.4} y2={0.54} stroke={COLORS.bone} strokeWidth={0.035} strokeLinecap="round" />
+                <polygon points="0.18,0.66 0.82,0.66 0.7,0.82 0.3,0.82" fill={COLORS.pirateHull} />
+                <circle cx={0.78} cy={0.62} r={0.045} fill={COLORS.alarm} opacity={trace.spotted.has(cell) ? 1 : 0.55} />
+                {trace.spotted.has(cell) && (
+                  <g>
+                    <circle cx={0.82} cy={0.18} r={0.13} fill={COLORS.alarm} />
+                    <rect x={0.805} y={0.1} width={0.03} height={0.1} fill="#ffffff" />
+                    <circle cx={0.82} cy={0.235} r={0.018} fill="#ffffff" />
+                  </g>
+                )}
+              </g>
+            )}
             {kind === 'lighthouse' && (
               <g>
                 <polygon points="0.36,0.88 0.64,0.88 0.57,0.34 0.43,0.34" fill={COLORS.tower} />
@@ -199,6 +235,21 @@ export const CoastBoard = ({ board, trace, mirrors, onTap, heat, editing }: Prop
           </g>
         );
       })}
+
+      {guideAt && (
+        <circle
+          cx={guideAt[0] + 0.5}
+          cy={guideAt[1] + 0.5}
+          r={0.3}
+          fill="none"
+          stroke={COLORS.beam}
+          strokeWidth={0.05}
+          pointerEvents="none"
+        >
+          <animate attributeName="r" values="0.12;0.46" dur="1.2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="1;0" dur="1.2s" repeatCount="indefinite" />
+        </circle>
+      )}
 
       <g
         stroke={COLORS.beam}

@@ -15,7 +15,7 @@ export const DRAFT_MAX_NODES = 150_000;
 export const emptyDraft = (): string[] =>
   Array.from({ length: EDITOR_SIZE }, () => '.'.repeat(EDITOR_SIZE));
 
-const ALLOWED = /^[.#*o^>v<]+$/;
+const ALLOWED = /^[.#*op^>v<]+$/;
 
 export const cleanName = (raw: unknown): string | null => {
   if (typeof raw !== 'string') return null;
@@ -62,7 +62,8 @@ export const checkDraft = (name: unknown, map: unknown): DraftCheck => {
     return problem('Too tangled for the checker. Try fewer crystals or less open water.');
   }
   if (result.status === 'unsolvable') {
-    return problem(`No way to light every ship with ${MAX_PAR} mirrors or fewer.`);
+    const dark = board.pirates.length > 0 ? ' and keep the pirates dark' : '';
+    return problem(`No way to light every ship${dark} with ${MAX_PAR} mirrors or fewer.`);
   }
   const { par, mirrors } = result.solution;
   if (par === 0) {

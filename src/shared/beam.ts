@@ -26,6 +26,8 @@ export type BeamHalf = { cell: number; dir: Dir; part: 'in' | 'out' };
 export type Trace = {
   halves: BeamHalf[];
   litShips: ReadonlySet<number>;
+  // Pirate ships the beam reaches. While there is one, the coast is not solved.
+  spotted: ReadonlySet<number>;
   // Water cells in the order the beam first reaches them. The solver uses this.
   waterOrder: number[];
   solved: boolean;
@@ -35,6 +37,7 @@ export const traceBeam = (board: Board, mirrors: Mirrors): Trace => {
   const { size, tiles, lighthouse } = board;
   const halves: BeamHalf[] = [];
   const litShips = new Set<number>();
+  const spotted = new Set<number>();
   const waterOrder: number[] = [];
   const seenWater = new Set<number>();
   const visited = new Set<number>();
@@ -70,6 +73,9 @@ export const traceBeam = (board: Board, mirrors: Mirrors): Trace => {
     if (kind === 'ship') {
       litShips.add(cell);
       send(cell, dir);
+    } else if (kind === 'pirate') {
+      // The pirates see the light; it goes no further.
+      spotted.add(cell);
     } else if (kind === 'crystal') {
       for (const out of SPLIT[dir]) send(cell, out);
     } else {
@@ -85,7 +91,8 @@ export const traceBeam = (board: Board, mirrors: Mirrors): Trace => {
   return {
     halves,
     litShips,
+    spotted,
     waterOrder,
-    solved: litShips.size === board.ships.length,
+    solved: litShips.size === board.ships.length && spotted.size === 0,
   };
 };

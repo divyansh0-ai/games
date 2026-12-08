@@ -27,6 +27,41 @@ describe('parseCoast', () => {
   });
 });
 
+describe('pirates', () => {
+  it('are read from the map', () => {
+    const board = parseCoast(['>.p', '...', '..o']);
+    assert.deepEqual(board.pirates, [2]);
+    assert.equal(board.tiles[2], 'pirate');
+  });
+
+  it('stop the beam, and a pirate in the light means not solved', () => {
+    const board = parseCoast(['>p.o', '....', '....', '....']);
+    const trace = traceBeam(board, none);
+    assert.deepEqual([...trace.spotted], [1]);
+    assert.equal(trace.litShips.size, 0);
+    assert.equal(trace.solved, false);
+  });
+
+  it('spoil a solve even when every ship is lit', () => {
+    // The crystal sends light both ways: onto the ship and onto the pirate.
+    const board = parseCoast(['...', 'p*o', '.^.']);
+    const trace = traceBeam(board, none);
+    assert.deepEqual([...trace.litShips], [5]);
+    assert.deepEqual([...trace.spotted], [3]);
+    assert.equal(trace.solved, false);
+  });
+
+  it('can be steered around', () => {
+    const board = parseCoast(['>.p', '...', '.o.']);
+    const trace = traceBeam(board, new Map<number, Mirror>([[1, '\\']]));
+    assert.equal(trace.spotted.size, 0);
+    assert.equal(trace.solved, true);
+    const result = solve(board);
+    assert.equal(result.status, 'solved');
+    if (result.status === 'solved') assert.equal(result.solution.par, 1);
+  });
+});
+
 describe('reflect', () => {
   it('bends the beam a quarter turn', () => {
     assert.equal(reflect('/', 'E'), 'N');
@@ -105,40 +140,51 @@ const random = (seed: number) => () => {
   return seed / 2 ** 32;
 };
 
+// Builds small random coasts from `pick` and checks the solver's par against
+// trying everything.
+const checkAgainstBruteForce = (seed: number, pick: (r: number) => string, needs: string[]) => {
+  const next = random(seed);
+  let checked = 0;
+  while (checked < 40) {
+    const tiles = Array.from({ length: 16 }, () => pick(next()));
+    const lighthouseAt = Math.floor(next() * 16);
+    tiles[lighthouseAt] = '>v<^'[Math.floor(next() * 4)] ?? '>';
+    if (!needs.every((tile) => tiles.includes(tile))) continue;
+    const water = tiles.filter((t) => t === '.').length;
+    if (water > 10) continue;
+    const map = [0, 1, 2, 3].map((y) => tiles.slice(y * 4, y * 4 + 4).join(''));
+    const board = parseCoast(map);
+
+    const expected = bruteForcePar(board);
+    const result = solve(board, { maxMirrors: 10 });
+    if (expected === null) {
+      assert.equal(result.status, 'unsolvable', map.join('/'));
+    } else {
+      assert.equal(result.status, 'solved', map.join('/'));
+      if (result.status === 'solved') {
+        assert.equal(result.solution.par, expected, map.join('/'));
+        assert.equal(traceBeam(board, result.solution.mirrors).solved, true);
+      }
+    }
+    checked++;
+  }
+};
+
 describe('solve', () => {
   it('finds the same par as trying everything, on small random coasts', () => {
-    const next = random(7);
-    let checked = 0;
-    while (checked < 40) {
-      const tiles = Array.from({ length: 16 }, (): string => {
-        const r = next();
-        return r < 0.12 ? '#' : r < 0.2 ? '*' : r < 0.32 ? 'o' : '.';
-      });
-      const lighthouseAt = Math.floor(next() * 16);
-      tiles[lighthouseAt] = '>v<^'[Math.floor(next() * 4)] ?? '>';
-      if (!tiles.includes('o')) continue;
-      const water = tiles.filter((t) => t === '.').length;
-      if (water > 10) continue;
-      const map = [0, 1, 2, 3].map((y) => tiles.slice(y * 4, y * 4 + 4).join(''));
-      const board = parseCoast(map);
+    checkAgainstBruteForce(7, (r) => (r < 0.12 ? '#' : r < 0.2 ? '*' : r < 0.32 ? 'o' : '.'), ['o']);
+  });
 
-      const expected = bruteForcePar(board);
-      const result = solve(board, { maxMirrors: 10 });
-      if (expected === null) {
-        assert.equal(result.status, 'unsolvable', map.join('/'));
-      } else {
-        assert.equal(result.status, 'solved', map.join('/'));
-        if (result.status === 'solved') {
-          assert.equal(result.solution.par, expected, map.join('/'));
-          assert.equal(traceBeam(board, result.solution.mirrors).solved, true);
-        }
-      }
-      checked++;
-    }
+  it('finds the same par as trying everything when pirates are about', () => {
+    checkAgainstBruteForce(
+      11,
+      (r) => (r < 0.1 ? '#' : r < 0.17 ? '*' : r < 0.27 ? 'p' : r < 0.38 ? 'o' : '.'),
+      ['o', 'p']
+    );
   });
 
   it('reports a node limit instead of hanging', () => {
-    const board = parseCoast(COASTS[5]?.map ?? []);
+    const board = parseCoast(COASTS.find((coast) => coast.id === 'twin-crystals')?.map ?? []);
     const result = solve(board, { maxNodes: 10 });
     assert.equal(result.status, 'too-hard');
   });

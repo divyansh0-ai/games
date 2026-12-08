@@ -19,14 +19,17 @@ class NodeLimit extends Error {}
 
 const MIRRORS: readonly Mirror[] = ['/', '\\'];
 
-// Finds the fewest mirrors that light every ship (the coast's par).
+// Finds the fewest mirrors that light every ship and leave every pirate dark
+// (the coast's par).
 //
 // Why searching along the beam is enough: take any solution and follow the
 // beam with none of its mirrors placed. The first solution mirror the beam
 // reaches is on that path, and every water cell the beam crossed before it
 // must be empty. So we try each cell on the current path as the next mirror,
 // and lock the cells before it as empty. Iterative deepening on the mirror
-// count makes the first solution found a minimal one.
+// count makes the first solution found a minimal one. Pirates change nothing
+// here: a mirror placed before the beam reaches one can still steer it away,
+// so only the final check (no pirate in the light) needs to know about them.
 export const solve = (board: Board, options: SolveOptions = {}): SolveResult => {
   const maxMirrors = options.maxMirrors ?? 8;
   const maxNodes = options.maxNodes ?? 500_000;

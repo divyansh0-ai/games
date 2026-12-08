@@ -36,13 +36,17 @@ export type PuzzleResponse = {
   isToday: boolean;
   coast: CoastData;
   username: string | null;
-  // The subreddit the post is in, for the "join" button.
-  subredditName: string | null;
+  // The subreddit the post is in, without "r/".
+  subredditName: string;
   best: number | null;
   // Today's streak, already lapsed if a day was missed.
   streak: number;
   longestStreak: number;
   stats: Stats;
+  // This player already shared their result in this post's comments.
+  commented: boolean;
+  // This player joined the subreddit from the game.
+  joined: boolean;
 };
 
 // Mirrors as [cell, mirror] pairs, because JSON has no Map.
@@ -61,20 +65,12 @@ export type SolveResponse = {
   stats: Stats;
 };
 
-export type ShareResponse = { type: 'share' };
+// "already" when this player had shared their result on this post before.
+export type CommentResponse = { type: 'comment'; status: 'posted' | 'already' };
 
-export type JoinResponse = { type: 'join' };
+export type SubscribeResponse = { type: 'subscribe' };
 
 export type ErrorResponse = { status: 'error'; message: string };
-
-// The comment a player posts when they share their result. It never gives
-// away where the mirrors go.
-export const shareText = (name: string, used: number, par: number, streak: number) => {
-  const mirrors = `${used} ${used === 1 ? 'mirror' : 'mirrors'}`;
-  const score = used <= par ? `${mirrors}, right on par` : `${mirrors} (par ${par})`;
-  const nights = streak > 1 ? ` ${streak} nights in a row.` : '';
-  return `Lit every ship on ${name} with ${score}.${nights}`;
-};
 
 // Checks mirrors sent by a player: each must sit on its own water tile.
 export const readMirrors = (

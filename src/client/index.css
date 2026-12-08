@@ -1,29 +1,73 @@
 @import 'tailwindcss';
 
-@keyframes fade {
-  from {
-    opacity: 0;
+@theme {
+  --animate-card-in: card-in 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-fade-in: fade-in 0.6s ease-out both;
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-danger: danger 1.3s ease-in-out infinite;
+
+  @keyframes danger {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.96);
-  }
+html,
+body {
+  background: #0a1424;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes drift {
-  50% {
-    transform: translateY(-4px);
-  }
+/* Red at the screen's edges while pirates see the light. */
+.danger-glow {
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 38, 28, 0.32) 100%);
+  box-shadow: inset 0 0 90px rgba(255, 38, 28, 0.42);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
+  .animate-danger {
+    animation: none;
+  }
+
+  .animate-card-in,
+  .animate-fade-in,
+  .animate-rise {
+    animation-duration: 1ms;
   }
 }

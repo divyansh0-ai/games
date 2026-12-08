@@ -2,12 +2,15 @@ import './index.css';
 
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { showToast } from '@devvit/web/client';
 import type { CoastData, Mirrors } from '../shared/coast.ts';
 import { COASTS } from '../shared/coasts.ts';
 import { formatDay } from '../shared/daily.ts';
 import { emptyDraft } from '../shared/draft.ts';
 import type { PuzzleResponse, SolveResponse } from '../shared/api.ts';
-import { fetchPuzzle, joinSubreddit, shareResult, submitSolution } from './api.ts';
+import { shareLine } from '../shared/share.ts';
+import { readFixedHour } from './clock.ts';
+import { fetchPuzzle, joinSubreddit, postComment, submitSolution } from './api.ts';
 import type { Draft } from './Editor.tsx';
 import { Editor } from './Editor.tsx';
 import { PILL, PRIMARY, PlayView, ROUND, SECONDARY } from './PlayView.tsx';
@@ -23,7 +26,12 @@ type Mode =
   | { kind: 'post'; puzzle: PuzzleResponse }
   | { kind: 'practice' };
 
-type View = { screen: 'play' } | { screen: 'editor' } | { screen: 'test'; coast: CoastData };
+// "practice" on a post plays the starter coasts, then returns to the post.
+type View =
+  | { screen: 'play' }
+  | { screen: 'practice' }
+  | { screen: 'editor' }
+  | { screen: 'test'; coast: CoastData };
 
 type Saving =
   | { status: 'idle' }
@@ -37,6 +45,13 @@ const starterCoast = (index: number): CoastData => {
   return coast;
 };
 
+// Changes the post's puzzle from its latest state, so answers that arrive
+// out of order never undo each other.
+const updatePuzzle =
+  (change: Partial<PuzzleResponse>) =>
+  (mode: Mode): Mode =>
+    mode.kind === 'post' ? { kind: 'post', puzzle: { ...mode.puzzle, ...change } } : mode;
+
 const firstUnsolved = (best: Best) => {
   const index = COASTS.findIndex((coast) => best[coast.id] === undefined);
   return index === -1 ? 0 : index;
@@ -45,11 +60,22 @@ const firstUnsolved = (best: Best) => {
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
+
+const toast = (text: string, success = false) => {
+  try {
+    showToast({ text, appearance: success ? 'success' : 'neutral' });
+  } catch {
+    // Outside Reddit there is nowhere to show it.
+  }
+};
+
+// Short, to fit above the coast's name on a phone.
 const kicker = (puzzle: PuzzleResponse) => {
-  if (puzzle.kind === 'community') return `A coast by u/${puzzle.author ?? 'someone'}`;
-  if (!puzzle.day) return "Today's coast";
-  if (puzzle.isToday) return `Tonight's coast · ${formatDay(puzzle.day)}`;
-  return `The coast of ${formatDay(puzzle.day)}`;
+  if (puzzle.kind === 'community') return `By u/${puzzle.author ?? 'someone'}`;
+  if (!puzzle.day) return 'Tonight';
+  if (puzzle.isToday) return formatDay(puzzle.day);
+  return `From ${formatDay(puzzle.day)}`;
 };
 
 export const App = () => {
@@ -77,7 +103,7 @@ export const App = () => {
 
   if (mode.kind === 'loading') {
     return (
-      <div className="flex items-center justify-center h-full min-h-screen bg-[#050c18] text-[#9fb3cc] text-sm animate-[drift_2s_ease-in-out_infinite]">
+      <div className="flex items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#9fb3cc] text-sm">
         Lighting the lamp…
       </div>
     );
@@ -128,23 +154,21 @@ export const App = () => {
     );
   }
 
-  if (mode.kind === 'post') {
+  if (mode.kind === 'post' && view.screen !== 'practice') {
     const { puzzle } = mode;
     const save = (solution: Mirrors) => {
       setSaving({ status: 'saving' });
       submitSolution(solution)
         .then((response) => {
           setSaving({ status: 'saved', response });
-          setMode({
-            kind: 'post',
-            puzzle: {
-              ...puzzle,
+          setMode(
+            updatePuzzle({
               best: response.best,
               streak: response.streak,
               longestStreak: response.longestStreak,
               stats: response.stats,
-            },
-          });
+            })
+          );
         })
         .catch((error: unknown) => {
           setSaving({
@@ -176,11 +200,27 @@ export const App = () => {
           />
         }
         cardActions={
-          saving.status === 'saved' && saving.response.saved ? (
-            <CommunityActions subredditName={puzzle.subredditName} />
-          ) : null
+          <>
+            <ShareActions
+              puzzle={puzzle}
+              saving={saving}
+              onShared={() => setMode(updatePuzzle({ commented: true }))}
+              onJoined={() => setMode(updatePuzzle({ joined: true }))}
+            />
+            <button className={SECONDARY} onClick={() => setView({ screen: 'practice' })}>
+              Play more coasts
+            </button>
+          </>
         }
-        footerActions={buildButton}
+        footerActions={
+          <>
+            <button className={PILL} onClick={() => setView({ screen: 'practice' })}>
+              More coasts
+            </button>
+            {buildButton}
+          </>
+        }
+        clock
       />
     );
   }
@@ -192,7 +232,7 @@ export const App = () => {
     <PlayView
       key={`practice-${coast.id}`}
       coast={coast}
-      kicker={`Practice ${practiceIndex + 1} of ${COASTS.length}`}
+      kicker={`Practice ${practiceIndex + 1}/${COASTS.length}`}
       left={
         <button
           className={ROUND}
@@ -231,60 +271,110 @@ export const App = () => {
           </button>
         )
       }
-      footerActions={buildButton}
+      footerActions={
+        mode.kind === 'post' ? (
+          <>
+            <button className={PILL} onClick={() => setView({ screen: 'play' })}>
+              Today’s coast
+            </button>
+            {buildButton}
+          </>
+        ) : (
+          buildButton
+        )
+      }
     />
   );
 };
 
-type Ask = { status: 'idle' | 'busy' | 'done' } | { status: 'failed'; message: string };
+type ShareProps = {
+  puzzle: PuzzleResponse;
+  saving: Saving;
+  onShared: () => void;
+  onJoined: () => void;
+};
 
-const failed = (error: unknown): Ask => ({
-  status: 'failed',
-  message: error instanceof Error ? error.message : 'Something went wrong',
-});
+// The comment's markdown has the coast's name in bold; show it that way.
+const Preview = ({ line }: { line: string }) => (
+  <>
+    {line.split('**').map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part))}
+  </>
+);
 
-// The next step after solving: talk about it in the thread, and come back
-// tomorrow.
-const CommunityActions = ({ subredditName }: { subredditName: string | null }) => {
-  const [share, setShare] = useState<Ask>({ status: 'idle' });
-  const [join, setJoin] = useState<Ask>({ status: 'idle' });
+// On a post, the card offers to share the result in the comments (from the
+// player's account) and to join the subreddit for tomorrow's coast. Logged-out
+// players get neither.
+const ShareActions = ({ puzzle, saving, onShared, onJoined }: ShareProps) => {
+  const [busy, setBusy] = useState<'share' | 'join' | null>(null);
+  const [joinedNow, setJoinedNow] = useState(false);
+  if (puzzle.username === null) return null;
+
+  const result = saving.status === 'saved' && saving.response.saved ? saving.response : null;
+  const line = result
+    ? shareLine({
+        coastName: puzzle.coast.name,
+        best: result.best,
+        par: result.par,
+        streak: result.streak,
+      })
+    : null;
+
+  const share = () => {
+    setBusy('share');
+    postComment()
+      .then(({ status }) => {
+        onShared();
+        if (status === 'posted') toast('Shared in the comments', true);
+        else toast('You already shared this coast');
+      })
+      .catch((error: unknown) => toast(`Couldn’t share: ${messageOf(error)}`))
+      .finally(() => setBusy(null));
+  };
+
+  const join = () => {
+    setBusy('join');
+    joinSubreddit()
+      .then(() => {
+        setJoinedNow(true);
+        onJoined();
+        toast(`Joined r/${puzzle.subredditName}. Tomorrow’s coast will be in your feed.`, true);
+      })
+      .catch((error: unknown) => toast(`Couldn’t join: ${messageOf(error)}`))
+      .finally(() => setBusy(null));
+  };
 
   return (
     <>
-      <button
-        className={PRIMARY}
-        disabled={share.status === 'busy' || share.status === 'done'}
-        onClick={() => {
-          setShare({ status: 'busy' });
-          shareResult()
-            .then(() => setShare({ status: 'done' }))
-            .catch((error: unknown) => setShare(failed(error)));
-        }}
-      >
-        {share.status === 'done'
-          ? 'Shared in the comments'
-          : share.status === 'busy'
-            ? 'Posting…'
-            : 'Share your result in the comments'}
-      </button>
-      {share.status === 'failed' && <p className="text-xs text-[#ff9b8a]">{share.message}</p>}
-      {subredditName && (
+      {line && !puzzle.commented && (
+        <p className="rounded-xl bg-[#0a1424]/70 border border-[#2a4468] px-3 py-2 text-left text-xs text-[#b7c6d9]">
+          <span className="block text-[10px] uppercase tracking-[0.14em] text-[#7f93ad]">
+            Your comment
+          </span>
+          <Preview line={line} />
+        </p>
+      )}
+      {line && (
         <button
-          className={SECONDARY}
-          disabled={join.status === 'busy' || join.status === 'done'}
-          onClick={() => {
-            setJoin({ status: 'busy' });
-            joinSubreddit()
-              .then(() => setJoin({ status: 'done' }))
-              .catch((error: unknown) => setJoin(failed(error)));
-          }}
+          className={PRIMARY}
+          onClick={share}
+          disabled={puzzle.commented || busy === 'share'}
         >
-          {join.status === 'done'
-            ? 'Joined. See you tomorrow night.'
-            : `Join r/${subredditName} for tomorrow's coast`}
+          {puzzle.commented
+            ? 'Shared in the comments ✓'
+            : busy === 'share'
+              ? 'Sharing…'
+              : 'Share in the comments'}
         </button>
       )}
-      {join.status === 'failed' && <p className="text-xs text-[#ff9b8a]">{join.message}</p>}
+      {puzzle.subredditName && (!puzzle.joined || joinedNow) && (
+        <button className={SECONDARY} onClick={join} disabled={joinedNow || busy === 'join'}>
+          {joinedNow
+            ? `Joined r/${puzzle.subredditName} ✓`
+            : busy === 'join'
+              ? 'Joining…'
+              : `Join r/${puzzle.subredditName} for tomorrow’s coast`}
+        </button>
+      )}
     </>
   );
 };
@@ -324,6 +414,8 @@ const PostSummary = ({ saving, isToday }: { saving: Saving; isToday: boolean }) 
     </div>
   );
 };
+
+readFixedHour();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -5,17 +5,18 @@ import { EDITOR_SIZE, NAME_MAX, checkDraft, emptyDraft } from '../shared/draft.t
 import type { Trace } from '../shared/beam.ts';
 import { traceBeam } from '../shared/beam.ts';
 import { CoastScene } from './scene/CoastScene.tsx';
-import { sfx } from './sound.ts';
 import { publishCoast } from './api.ts';
-import { PILL, PRIMARY, ROUND, SoundButton, WIDTH } from './PlayView.tsx';
+import { MuteButton, PILL, PRIMARY, ROUND, WIDTH } from './PlayView.tsx';
+import { buzz, playClick, unlockAudio } from './sound.ts';
 
 export type Draft = { name: string; map: string[] };
 
-type Tool = 'lighthouse' | 'ship' | 'rock' | 'crystal' | 'erase';
+type Tool = 'lighthouse' | 'ship' | 'pirate' | 'rock' | 'crystal' | 'erase';
 
 const TOOLS: ReadonlyArray<{ tool: Tool; label: string; char: string }> = [
   { tool: 'lighthouse', label: 'Lighthouse', char: '>' },
   { tool: 'ship', label: 'Ship', char: 'o' },
+  { tool: 'pirate', label: 'Pirate', char: 'p' },
   { tool: 'rock', label: 'Rock', char: '#' },
   { tool: 'crystal', label: 'Crystal', char: '*' },
   { tool: 'erase', label: 'Erase', char: '.' },
@@ -29,6 +30,7 @@ const KIND: Readonly<Record<string, TileKind>> = {
   '#': 'rock',
   '*': 'crystal',
   o: 'ship',
+  p: 'pirate',
   '^': 'lighthouse',
   '>': 'lighthouse',
   v: 'lighthouse',
@@ -37,7 +39,14 @@ const KIND: Readonly<Record<string, TileKind>> = {
 
 const FACING: Readonly<Record<string, Dir>> = { '^': 'N', '>': 'E', v: 'S', '<': 'W' };
 
-const NO_TRACE: Trace = { halves: [], litShips: new Set(), waterOrder: [], solved: false };
+const NO_TRACE: Trace = {
+  halves: [],
+  litShips: new Set(),
+  spotted: new Set(),
+  waterOrder: [],
+  solved: false,
+};
+const NO_MIRRORS: Mirrors = new Map();
 
 const charAt = (map: readonly string[], cell: number) =>
   map[Math.floor(cell / EDITOR_SIZE)]?.[cell % EDITOR_SIZE] ?? '.';
@@ -55,9 +64,10 @@ const preview = (map: readonly string[], mirrors: Mirrors): { board: Board; trac
   const chars = map.join('');
   const tiles = [...chars].map((char) => KIND[char] ?? 'water');
   const ships = tiles.flatMap((kind, cell) => (kind === 'ship' ? [cell] : []));
+  const pirates = tiles.flatMap((kind, cell) => (kind === 'pirate' ? [cell] : []));
   const cell = tiles.indexOf('lighthouse');
   const facing = FACING[chars[cell] ?? ''] ?? 'E';
-  const board: Board = { size: EDITOR_SIZE, tiles, lighthouse: { cell, facing }, ships };
+  const board: Board = { size: EDITOR_SIZE, tiles, lighthouse: { cell, facing }, ships, pirates };
   return { board, trace: cell === -1 ? NO_TRACE : traceBeam(board, mirrors) };
 };
 
@@ -83,11 +93,11 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
 
   const check = useMemo(() => checkDraft(draft.name, draft.map), [draft]);
   const solution = check.solution;
-  const mirrors: Mirrors = useMemo(
-    () => (showSolution && solution ? solution : new Map()),
-    [showSolution, solution]
+  const shownMirrors = showSolution && solution ? solution : NO_MIRRORS;
+  const { board, trace } = useMemo(
+    () => preview(draft.map, shownMirrors),
+    [draft.map, shownMirrors]
   );
-  const { board, trace } = useMemo(() => preview(draft.map, mirrors), [draft.map, mirrors]);
 
   const change = (next: Draft) => {
     onChange(next);
@@ -111,8 +121,10 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
       const char = TOOLS.find((t) => t.tool === tool)?.char ?? '.';
       next = current === char ? '.' : char;
     }
+    unlockAudio();
+    buzz(8);
+    playClick(next === '.' ? 'remove' : KIND[current] === 'lighthouse' && tool === 'lighthouse' ? 'flip' : 'place');
     setShowSolution(false);
-    sfx.build();
     change({ ...draft, map: withChar(map, cell, next) });
   };
 
@@ -143,7 +155,7 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
     : check.problem;
 
   return (
-    <div className="flex flex-col items-center justify-center h-full min-h-screen bg-[radial-gradient(ellipse_at_top,#0d2240_0%,#050c18_65%)] text-[#e8eef7] px-3 py-3 gap-2 overflow-x-hidden">
+    <div className="flex flex-col items-center justify-center h-full min-h-screen bg-[#0a1424] text-[#e8eef7] py-3 gap-3 overflow-x-hidden">
       <header className={`${WIDTH} flex items-center justify-between gap-2`}>
         <button className={ROUND} onClick={onBack} aria-label="Back to the game">
           ‹
@@ -159,14 +171,14 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
             onChange={(e) => change({ ...draft, name: e.target.value })}
           />
         </div>
-        <SoundButton />
+        <MuteButton />
       </header>
 
-      <div className={`${WIDTH} flex gap-1.5 justify-between`} role="toolbar" aria-label="Tiles">
+      <div className={`${WIDTH} grid grid-cols-3 min-[480px]:grid-cols-6 gap-1.5`} role="toolbar" aria-label="Tiles">
         {TOOLS.map(({ tool: t, label }) => (
           <button
             key={t}
-            className={`flex-1 h-9 rounded-full text-xs cursor-pointer border ${
+            className={`h-9 rounded-full text-xs cursor-pointer border ${
               tool === t
                 ? 'bg-[#ffd66e] text-[#1b1606] border-[#ffd66e] font-semibold'
                 : 'border-[#2a4468] text-[#b7c6d9] hover:bg-white/10'
@@ -179,17 +191,14 @@ export const Editor = ({ draft, onChange, onBack, onTest, canPublish }: Props) =
         ))}
       </div>
 
-      <main className={`relative ${WIDTH} aspect-square`}>
+      <main className="relative w-full flex-1 min-h-64 max-h-[min(112vw,64vh)]">
         <CoastScene
           board={board}
           trace={trace}
-          mirrors={mirrors}
+          mirrors={shownMirrors}
           onTap={tap}
           heat={null}
           editing={true}
-          guide={null}
-          onShipLit={null}
-          onAllLit={null}
         />
       </main>
 
