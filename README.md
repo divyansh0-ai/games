@@ -7,11 +7,18 @@ place mirrors on the water to bounce your beam onto every one of them, while
 keeping it off the pirate ships lurking nearby. A new coast arrives every
 night, and players can build coasts of their own.
 
-> Status: the puzzle, daily posts, saved scores, streaks, streak flair, the
-> "where others put mirrors" map, the level editor, the 3D coast, sound, the
-> live feed splash and sharing to the comments are built. None of it has run
-> on Reddit yet: see [Check on Reddit](#check-on-reddit) for what to try
-> first, and [DESIGN.md](DESIGN.md) for the plan.
+**Play it:** open a Lightkeeper post on Reddit (desktop or the Reddit app)
+and tap **Light the coast**. Built for Reddit's Game of the Day Hackathon
+with Devvit Web.
+
+**Highlights**
+- A new coast every day, with par worked out by a solver, streaks shown as
+  flair, and spoiler-free sharing to the comments.
+- A 3D night sea with islands, galleons and ocean liners, pirate ships to keep
+  in the dark, and a sky that follows your clock from sunrise to starry night.
+- Ten more coasts to play after the daily one, each under its own sky.
+- A level editor: players build coasts, the solver checks them, and each one
+  becomes its own post.
 
 ## How to play
 
@@ -128,7 +135,7 @@ can't keep up. To keep full quality while testing, run
 Do **not** run `npm run launch` during the hackathon. It submits the app for
 publishing, and the hackathon asks entrants to upload and playtest only.
 
-## Check on Reddit
+## Notes for testing on Reddit
 
 The game has been played in a headless browser at phone and desktop sizes,
 in practice mode and against the mock server, but not yet inside Reddit, and
